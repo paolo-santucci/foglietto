@@ -1,10 +1,10 @@
-# Build context for .devcontainer/Dockerfile is the repository root, but the
-# image only needs the Gradle wrapper and the two .devcontainer scripts.
-# Everything else is excluded so builds stay fast and never pick up secrets or
-# local build output.
+# Build context for container/Containerfile is the repository root, but the
+# image only needs the Gradle wrapper and the container scripts. Everything
+# else is excluded so builds stay fast and never pick up secrets or local
+# build output. Podman and Buildah read this file too.
 *
 !gradlew
 !gradle/wrapper/**
-!.devcontainer/smoke-test.sh
-!.devcontainer/bootstrap.sh
-!.devcontainer/profile.sh
+!container/profile.sh
+!container/bootstrap.sh
+!container/smoke-test.sh

@@ -47,20 +47,27 @@ shared/         Kotlin Multiplatform domain and data code, with common and JVM t
 iosApp/         Native iOS app, Swift package bridge, unit tests and UI tests
 androidApp/     Native Android app (Jetpack Compose)
 tool/           Structural verification scripts
-.devcontainer/  Prebuilt development container (see DEVCONTAINER.md)
-.github/        Quality checks, the iOS and Android build/release workflows, and the dev container image build
+container/      Development container image, bootstrap and smoke tests (see CONTAINER.md)
+.github/        Quality checks, the iOS and Android build/release workflows, and the container image build
 docs/           Product vision, behaviour spec and UI design bible (kept locally, not versioned)
 ```
 
-### Dev container
+### Development container
 
-A prebuilt development container has the whole Linux toolchain: JDK 17 and 21,
-the Android SDK, Gradle, `git`, `git-filter-repo`, `gh`, `vim` and `ripgrep`.
-GitHub Actions publishes it to GHCR as
-`ghcr.io/paolo-santucci/foglietto-devcontainer`. Open the repository in VS Code
-and choose **Reopen in Container**, or start a Codespace. It also works with
-Podman. Setup, the bootstrap script and the smoke tests are described in
-**[DEVCONTAINER.md](DEVCONTAINER.md)**.
+A container image has the whole Linux toolchain for the shared code and the
+Android app: JDK 17 and 21, the Android SDK, the emulator with its system
+image, Gradle, `git`, `git-filter-repo`, `gh`, `vim` and `ripgrep`. GitHub
+Actions publishes it to GHCR as `ghcr.io/paolo-santucci/foglietto`.
+
+```bash
+podman run -it --rm --userns=keep-id:uid=1000,gid=1000 \
+    -v "$PWD":/workspace:Z ghcr.io/paolo-santucci/foglietto:latest
+foglietto-bootstrap
+```
+
+How to use it with Podman or airtight-box, the bootstrap script, the smoke
+tests and the Android emulator are described in
+**[CONTAINER.md](CONTAINER.md)**.
 
 ### Shared code on Linux or macOS
 
