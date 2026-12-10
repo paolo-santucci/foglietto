@@ -17,9 +17,11 @@ export LANG="${LANG:-C.UTF-8}"
 export JAVA_HOME="${JAVA_HOME:-/usr/lib/jvm/java-17}"
 export JAVA_HOME_17="${JAVA_HOME_17:-/usr/lib/jvm/java-17}"
 export JAVA_HOME_21="${JAVA_HOME_21:-/usr/lib/jvm/java-21}"
-export ANDROID_HOME="${ANDROID_HOME:-/opt/android-sdk}"
+# The Android SDK is not in the image (its licence forbids redistribution):
+# foglietto-bootstrap installs it here, in the user's home, which survives
+# image updates. Android Studio uses the same default path.
+export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
 export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
-export FOGLIETTO_EMULATOR_IMAGE="${FOGLIETTO_EMULATOR_IMAGE:-system-images;android-30;google_apis;x86_64}"
 
 case ":${PATH}:" in
     *":${ANDROID_HOME}/platform-tools:"*) ;;
