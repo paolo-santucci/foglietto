@@ -3,20 +3,25 @@
 # cannot see that and reports them as unreachable.
 # shellcheck disable=SC2317
 #
-# .devcontainer/smoke-test.sh — health checks for the Foglietto dev container.
+# container/smoke-test.sh — health checks for the Foglietto development
+# container. Installed in the image as `foglietto-smoke-test`.
 #
-# Installed in the image as `foglietto-smoke-test`. Three levels, each one
-# including the previous:
+# Levels, each one including the previous:
 #
-#   (default)   image checks: user, locale, required tools (exercised, not just
-#               found on PATH), both JDKs, the Android SDK packages, the cached
-#               Gradle distribution. No repository, no network.
-#   --project   also checks the checkout in the current directory (or --repo
-#               DIR): git can read it, local.properties, the Gradle wrapper
-#               runs on JDK 17, then builds the debug APK and runs the shared
-#               JVM tests. Needs network the first time (Maven dependencies).
-#   --full      also runs `./gradlew check` and the structural gates, i.e. what
+#   (default)   image: user, locale, required tools (exercised, not just found
+#               on PATH), both JDKs, the Android SDK and emulator packages, the
+#               Gradle seed, and what the host passed in (/dev/kvm, GPU render
+#               node, Wayland display). No repository, no network.
+#   --project   also the checkout in the current directory (or --repo DIR):
+#               git can read it, local.properties, the Gradle wrapper runs on
+#               JDK 17 and finds both toolchains, then builds the debug APK and
+#               runs the shared JVM tests. Needs network the first time.
+#   --full      also `./gradlew check` and the structural gates, i.e. what
 #               quality.yml runs in CI.
+#
+#   --emulator  in addition to any level: boots the emulator, installs and
+#               starts the app (tool/run_android.sh --no-scrcpy --shutdown).
+#               Needs /dev/kvm and a checkout; takes a few minutes.
 #
 # Exit status: 0 when every check passed (warnings allowed), 1 otherwise.
 # Every failing check prints what is wrong; the run does not stop at the first
@@ -26,14 +31,16 @@ set -uo pipefail
 
 LEVEL="image"
 REPO_DIR=""
+EMULATOR_RUN=0
 
 usage() {
     cat <<'EOF'
-Usage: foglietto-smoke-test [--project | --full] [--repo DIR]
+Usage: foglietto-smoke-test [--project | --full] [--emulator] [--repo DIR]
 
-  (no flag)    check the image only (tools, JDKs, Android SDK, Gradle cache)
+  (no flag)    check the image and what the host passed in (KVM, GPU, Wayland)
   --project    also check the repository and build it (assembleDebug + jvmTest)
   --full       also run ./gradlew check and the tool/*_gate.sh structural gates
+  --emulator   also boot the emulator and start the app (needs /dev/kvm)
   --repo DIR   repository to check (default: the git top level of the current
                directory)
   -h, --help   show this help
@@ -42,28 +49,29 @@ EOF
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --project) LEVEL="project" ;;
-        --full)    LEVEL="full" ;;
-        --repo)    [[ $# -ge 2 ]] || { echo "--repo needs a directory" >&2; exit 2; }
-                   REPO_DIR="$2"; shift ;;
-        --repo=*)  REPO_DIR="${1#*=}" ;;
-        -h|--help) usage; exit 0 ;;
-        *)         echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
+        --project)  LEVEL="project" ;;
+        --full)     LEVEL="full" ;;
+        --emulator) EMULATOR_RUN=1 ;;
+        --repo)     [[ $# -ge 2 ]] || { echo "--repo needs a directory" >&2; exit 2; }
+                    REPO_DIR="$2"; shift ;;
+        --repo=*)   REPO_DIR="${1#*=}" ;;
+        -h|--help)  usage; exit 0 ;;
+        *)          echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
     esac
     shift
 done
 
 # ---------------------------------------------------------------------------
-# Environment defaults. The image sets these with ENV, but `su -`, distrobox,
-# toolbox, SSH and similar entry points can drop them. Record which ones the
-# calling shell lacked (reported below), then load the image's defaults so the
-# rest of the checks test the installation rather than the entry point.
+# Environment defaults. The image sets these with ENV, but `su -`, SSH and
+# some terminal integrations can drop them. Record which ones the calling
+# shell lacked (reported below), then load the image's defaults so the rest of
+# the checks test the installation rather than the entry point.
 # ---------------------------------------------------------------------------
 MISSING_ENV=()
 for v in JAVA_HOME JAVA_HOME_17 JAVA_HOME_21 ANDROID_HOME ANDROID_SDK_ROOT; do
     [[ -n "${!v:-}" ]] || MISSING_ENV+=("$v")
 done
-PROFILE=/etc/profile.d/10-foglietto-devcontainer.sh
+PROFILE=/etc/profile.d/10-foglietto.sh
 [[ -r "$PROFILE" ]] || PROFILE="$(dirname "$(readlink -f "$0")")/profile.sh"
 # shellcheck source-path=SCRIPTDIR source=profile.sh
 [[ -r "$PROFILE" ]] && . "$PROFILE"
@@ -126,7 +134,7 @@ section "User and environment"
 if [[ "$(id -u)" -ne 0 ]]; then
     ok "running as non-root user '$(id -un)' (uid $(id -u))"
 else
-    bad "non-root user" "running as root — the image's user is 'vscode'; do not start the container with --user root"
+    bad "non-root user" "running as root: start the container as the development user (uid 1000)"
 fi
 
 if [[ -n "${HOME:-}" && -d "$HOME" && -w "$HOME" ]]; then
@@ -135,18 +143,12 @@ else
     bad "writable HOME" "HOME '${HOME:-<unset>}' is missing or not writable"
 fi
 
-if sudo -n true >/dev/null 2>&1; then
-    ok "passwordless sudo available"
-else
-    warn "passwordless sudo is not available (fine with rootless setups, but apt-get will not work)"
-fi
-
 if [[ ${#MISSING_ENV[@]} -eq 0 ]]; then
     ok "image environment variables present in this shell"
-elif [[ -r /etc/profile.d/10-foglietto-devcontainer.sh ]]; then
-    warn "this shell lacked ${MISSING_ENV[*]} (entered without the image's ENV: su -, distrobox, toolbox, exec as another user?). Defaults loaded for this run; open a login shell (bash -l) or 'source /etc/profile.d/10-foglietto-devcontainer.sh' to get them in your shell"
+elif [[ -r /etc/profile.d/10-foglietto.sh ]]; then
+    warn "this shell lacked ${MISSING_ENV[*]} (entered without the image's ENV: su -, SSH, a terminal integration?). Defaults loaded for this run; open a login shell (bash -l) to get them in your shell"
 else
-    bad "image environment" "this shell lacks ${MISSING_ENV[*]} and the image has no /etc/profile.d/10-foglietto-devcontainer.sh — pull a newer image"
+    bad "image environment" "this shell lacks ${MISSING_ENV[*]} and the image has no /etc/profile.d/10-foglietto.sh: pull a newer image"
 fi
 
 charmap=$(locale charmap 2>/dev/null || true)
@@ -157,11 +159,11 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 2. Required command-line tools — each one is exercised, not only located.
+# 2. Command-line tools: each one is exercised, not only located.
 # ---------------------------------------------------------------------------
 section "Command-line tools"
 
-for tool in git gh git-filter-repo vim rg curl unzip zip jq shellcheck python3 bash; do
+for tool in git gh git-filter-repo vim rg curl unzip zip jq shellcheck python3 bash pgrep setsid; do
     if command -v "$tool" >/dev/null 2>&1; then
         ok "$tool on PATH: $(tool_version "$tool")"
     else
@@ -217,7 +219,7 @@ check "gh runs (help, no network)" gh help
 if gh auth status >/dev/null 2>&1 || [[ -n "${GH_TOKEN:-}${GITHUB_TOKEN:-}" ]]; then
     ok "gh is authenticated (or a GH_TOKEN/GITHUB_TOKEN is set)"
 else
-    warn "gh is not authenticated — run 'foglietto-bootstrap' (or 'gh auth login') when you need GitHub"
+    warn "gh is not authenticated: run 'foglietto-bootstrap' (or 'gh auth login') when you need GitHub"
 fi
 
 # The gates in tool/ are bash: keep the shellcheck linter usable.
@@ -238,7 +240,7 @@ if [[ -n "${JAVA_HOME:-}" && -x "${JAVA_HOME}/bin/javac" ]]; then
     if [[ "$major" == "17" ]]; then
         ok "JAVA_HOME is a JDK 17 ($JAVA_HOME)"
     else
-        warn "JAVA_HOME is JDK $major, not 17 — CI runs Gradle on 17; fine if you switched on purpose"
+        warn "JAVA_HOME is JDK $major, not 17: CI runs Gradle on 17; fine if you switched on purpose"
     fi
 else
     bad "JAVA_HOME" "JAVA_HOME '${JAVA_HOME:-<unset>}' is not a JDK"
@@ -272,12 +274,13 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 4. Android SDK
+# 4. Android SDK and emulator
 # ---------------------------------------------------------------------------
-section "Android SDK"
+section "Android SDK and emulator"
 
 ANDROID_PLATFORM="android-36"
 ANDROID_BUILD_TOOLS="36.0.0"
+EMULATOR_IMAGE="${FOGLIETTO_EMULATOR_IMAGE:-system-images;android-30;google_apis;x86_64}"
 
 if [[ -n "${ANDROID_HOME:-}" && -d "$ANDROID_HOME" ]]; then
     ok "ANDROID_HOME exists ($ANDROID_HOME)"
@@ -289,7 +292,7 @@ if [[ -n "${ANDROID_HOME:-}" && -d "$ANDROID_HOME" ]]; then
     if [[ -w "$ANDROID_HOME" ]]; then
         ok "ANDROID_HOME is writable (sdkmanager can add packages)"
     else
-        warn "ANDROID_HOME is not writable by $(id -un): 'foglietto-bootstrap --with-emulator' will fail"
+        warn "ANDROID_HOME is not writable by $(id -un) (uid $(id -u)): sdkmanager cannot add packages"
     fi
 else
     bad "ANDROID_HOME" "ANDROID_HOME '${ANDROID_HOME:-<unset>}' does not exist"
@@ -298,7 +301,7 @@ fi
 if command -v sdkmanager >/dev/null 2>&1; then
     # First column of `sdkmanager --list_installed` is the package path.
     installed=$(sdkmanager --list_installed 2>/dev/null | awk -F'|' 'NF > 1 { gsub(/[[:space:]]/, "", $1); print $1 }')
-    for pkg in "platform-tools" "platforms;$ANDROID_PLATFORM" "build-tools;$ANDROID_BUILD_TOOLS"; do
+    for pkg in "platform-tools" "platforms;$ANDROID_PLATFORM" "build-tools;$ANDROID_BUILD_TOOLS" "emulator" "$EMULATOR_IMAGE"; do
         if grep -qxF -- "$pkg" <<<"$installed"; then
             ok "SDK package installed: $pkg"
         else
@@ -320,39 +323,73 @@ BT="${ANDROID_HOME:-/nonexistent}/build-tools/$ANDROID_BUILD_TOOLS"
 check "aapt2 runs (build-tools $ANDROID_BUILD_TOOLS)" "$BT/aapt2" version
 check "d8 runs (build-tools $ANDROID_BUILD_TOOLS)" "$BT/d8" --version
 check "android.jar present for $ANDROID_PLATFORM" test -s "${ANDROID_HOME:-/nonexistent}/platforms/$ANDROID_PLATFORM/android.jar"
+# -version loads the emulator binary and its shared libraries without a device.
+check "emulator runs (its runtime libraries are installed)" "${ANDROID_HOME:-/nonexistent}/emulator/emulator" -version
+check "scrcpy runs" scrcpy --version
+if command -v Xwayland >/dev/null 2>&1; then
+    ok "Xwayland installed (for the emulator's own X11 window)"
+else
+    bad "Xwayland" "Xwayland not found"
+fi
 
 # ---------------------------------------------------------------------------
-# 5. Gradle
+# 5. What the host passed in: KVM, GPU, Wayland. A missing device is a
+#    warning (most work needs none of them); a present but broken one fails.
+# ---------------------------------------------------------------------------
+section "Host devices"
+
+if [[ ! -e /dev/kvm ]]; then
+    warn "/dev/kvm not passed in: the emulator cannot run (airtight-box --kvm, or podman --device /dev/kvm)"
+elif [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
+    bad "KVM access" "/dev/kvm is present but $(id -un) cannot open it ($(stat -c '%U:%G %a' /dev/kvm)); add --group-add keep-groups"
+else
+    check "KVM acceleration usable (emulator -accel-check)" "${ANDROID_HOME:-/nonexistent}/emulator/emulator" -accel-check
+fi
+
+if compgen -G '/dev/dri/renderD*' >/dev/null; then
+    ok "GPU render node present ($(compgen -G '/dev/dri/renderD*' | head -n 1)): the emulator can use -gpu host"
+else
+    warn "no GPU render node: the emulator falls back to software rendering"
+fi
+
+if [[ -n "${WAYLAND_DISPLAY:-}" ]]; then
+    check "Wayland display reachable (wayland-info)" wayland-info
+else
+    warn "no Wayland display: scrcpy cannot open a window (headless use only)"
+fi
+
+# ---------------------------------------------------------------------------
+# 6. Gradle
 # ---------------------------------------------------------------------------
 section "Gradle"
 
 GUH="${GRADLE_USER_HOME:-$HOME/.gradle}"
 if [[ -d "$GUH" && -w "$GUH" ]]; then
-    ok "GRADLE_USER_HOME is writable ($GUH)"
+    ok "Gradle user home is writable ($GUH)"
 elif [[ ! -e "$GUH" && -w "$(dirname "$GUH")" ]]; then
-    ok "GRADLE_USER_HOME ($GUH) does not exist yet; Gradle will create it"
+    ok "Gradle user home ($GUH) does not exist yet; Gradle will create it"
 else
-    bad "GRADLE_USER_HOME" "GRADLE_USER_HOME '$GUH' is missing or not writable (a volume mounted with the wrong owner?)"
+    bad "Gradle user home" "'$GUH' is missing or not writable (a volume mounted with the wrong owner?)"
 fi
 
-if compgen -G "$GUH/wrapper/dists/gradle-9.1.0-*/*/gradle-9.1.0/bin/gradle" >/dev/null; then
-    ok "Gradle 9.1.0 distribution is cached (no download on first build)"
+seed_bin=$(compgen -G "/opt/gradle-seed/wrapper/dists/gradle-*/*/gradle-*/bin/gradle" | head -n 1)
+if [[ -n "$seed_bin" ]]; then
+    seed_dist=${seed_bin#/opt/gradle-seed/wrapper/dists/}
+    seed_dist=${seed_dist%%/*}
+    ok "Gradle distribution seeded in the image ($seed_dist)"
+    if [[ -d "$GUH/wrapper/dists/$seed_dist" ]]; then
+        ok "Gradle distribution available in $GUH (no download on first build)"
+    else
+        warn "$seed_dist is not in $GUH yet: run 'foglietto-bootstrap' (copies it) or the first ./gradlew downloads it"
+    fi
 else
-    warn "Gradle 9.1.0 distribution not cached in $GUH — the first ./gradlew will download it"
-fi
-
-if grep -qs 'org.gradle.java.installations.fromEnv=.*JAVA_HOME_17' "$GUH/gradle.properties"; then
-    ok "Gradle toolchain detection sees JAVA_HOME_17/JAVA_HOME_21"
-elif [[ -x /usr/lib/jvm/java-17/bin/javac && -x /usr/lib/jvm/java-21/bin/javac ]]; then
-    ok "Gradle toolchains: both JDKs are in /usr/lib/jvm, which Gradle auto-detects"
-else
-    warn "Gradle may not find the JDK 17 toolchain (no fromEnv entry in $GUH/gradle.properties, no /usr/lib/jvm/java-17)"
+    bad "Gradle seed" "no Gradle distribution under /opt/gradle-seed: rebuild or pull the image"
 fi
 
 # ---------------------------------------------------------------------------
-# 6. Repository (--project / --full)
+# 7. Repository (--project / --full / --emulator)
 # ---------------------------------------------------------------------------
-if [[ "$LEVEL" != "image" ]]; then
+if [[ "$LEVEL" != "image" || "$EMULATOR_RUN" == 1 ]]; then
     section "Repository"
 
     if [[ -z "$REPO_DIR" ]]; then
@@ -360,67 +397,95 @@ if [[ "$LEVEL" != "image" ]]; then
     fi
 
     if [[ ! -x "$REPO_DIR/gradlew" || ! -f "$REPO_DIR/settings.gradle.kts" ]]; then
-        bad "repository" "'$REPO_DIR' is not a Foglietto checkout (no executable gradlew / settings.gradle.kts)"
+        bad "repository" "'$REPO_DIR' is not a Foglietto checkout (no executable gradlew / settings.gradle.kts): run 'foglietto-bootstrap --clone' or pass --repo DIR"
+        REPO_DIR=""
+    fi
+fi
+
+if [[ -n "$REPO_DIR" && ( "$LEVEL" != "image" || "$EMULATOR_RUN" == 1 ) ]]; then
+    ok "Foglietto checkout found at $REPO_DIR"
+    cd "$REPO_DIR" || exit 1
+
+    if git status --porcelain >/dev/null 2>&1; then
+        ok "git can read the checkout"
     else
-        ok "Foglietto checkout found at $REPO_DIR"
-        cd "$REPO_DIR" || exit 1
+        bad "git safe.directory" "git refuses the checkout: run 'foglietto-bootstrap' (adds it to safe.directory)"
+    fi
 
-        if git status --porcelain >/dev/null 2>&1; then
-            ok "git can read the checkout (safe.directory is fine)"
+    if [[ -w "$REPO_DIR" ]]; then
+        ok "checkout is writable by $(id -un)"
+    else
+        bad "writable checkout" "$REPO_DIR is not writable by $(id -un): with rootless Podman use --userns=keep-id:uid=1000,gid=1000 (see CONTAINER.md)"
+    fi
+
+    if [[ -f local.properties ]]; then
+        sdk_dir=$(sed -n 's/^sdk\.dir=//p' local.properties | tail -n 1)
+        if [[ -z "$sdk_dir" || "$sdk_dir" == "${ANDROID_HOME:-}" ]]; then
+            ok "local.properties is consistent with ANDROID_HOME"
         else
-            bad "git safe.directory" "git refuses the checkout: run 'git config --global --add safe.directory $REPO_DIR' (foglietto-bootstrap does this)"
+            bad "local.properties" "local.properties sets sdk.dir=$sdk_dir but the container SDK is $ANDROID_HOME (a host file leaked in? run foglietto-bootstrap)"
         fi
+    else
+        ok "no local.properties (Gradle uses ANDROID_HOME)"
+    fi
 
-        if [[ -w "$REPO_DIR" ]]; then
-            ok "checkout is writable by $(id -un)"
+    if [[ "$(git ls-files -- local.properties 2>/dev/null)" == "" ]]; then
+        ok "local.properties is not tracked"
+    else
+        bad "local.properties tracked" "local.properties is tracked by git: it must stay local"
+    fi
+
+    # The version the wrapper pins, e.g. .../gradle-9.1.0-bin.zip -> 9.1.0
+    want_gradle=$(sed -n 's#^distributionUrl=.*/gradle-\([0-9][0-9.]*\)-[a-z]*\.zip$#\1#p' gradle/wrapper/gradle-wrapper.properties 2>/dev/null)
+    gv=$(./gradlew --no-daemon --version 2>&1)
+    if grep -q "^Gradle ${want_gradle:-[0-9]}" <<<"$gv" && grep -Eq '^Daemon JVM:.*17|^Launcher JVM:[[:space:]]+17' <<<"$gv"; then
+        ok "Gradle wrapper runs: Gradle ${want_gradle:-?} on JDK 17"
+    elif grep -q '^Gradle [0-9]' <<<"$gv"; then
+        warn "Gradle runs, but not as expected (want ${want_gradle:-?} on JDK 17): $(grep -E '^Gradle |JVM:' <<<"$gv" | tr '\n' ' ')"
+    else
+        bad "gradle wrapper" "./gradlew --version failed"
+        printf '%s\n' "$gv" | tail -n 15 | sed 's/^/        | /'
+    fi
+
+    # Toolchains: the build pins JDK 17 and the Robolectric matrix needs 21;
+    # Gradle must find both in /usr/lib/jvm on its own.
+    tc=$(./gradlew --no-daemon --console=plain javaToolchains 2>&1)
+    for v in 17 21; do
+        if grep -Eq "Language Version:[[:space:]]+$v\b" <<<"$tc"; then
+            ok "Gradle detects a JDK $v toolchain"
         else
-            bad "writable checkout" "$REPO_DIR is not writable by $(id -un) — with rootless Podman use --userns=keep-id (see DEVCONTAINER.md)"
+            bad "toolchain $v" "Gradle does not detect a JDK $v toolchain (./gradlew javaToolchains)"
         fi
+    done
 
-        if [[ -f local.properties ]]; then
-            sdk_dir=$(sed -n 's/^sdk\.dir=//p' local.properties | tail -n 1)
-            if [[ -z "$sdk_dir" || "$sdk_dir" == "${ANDROID_HOME:-}" ]]; then
-                ok "local.properties is consistent with ANDROID_HOME"
-            else
-                bad "local.properties" "local.properties sets sdk.dir=$sdk_dir but the container SDK is $ANDROID_HOME (a host file leaked in? run foglietto-bootstrap)"
-            fi
-        else
-            ok "no local.properties (Gradle uses ANDROID_HOME)"
-        fi
-
-        if [[ "$(git ls-files -- local.properties)" == "" ]]; then
-            ok "local.properties is not tracked"
-        else
-            bad "local.properties tracked" "local.properties is tracked by git — it must stay local"
-        fi
-
-        gv=$(./gradlew --no-daemon --version 2>&1)
-        if grep -q '^Gradle 9\.1\.0' <<<"$gv" && grep -Eq '^Daemon JVM:.*17|^Launcher JVM:[[:space:]]+17' <<<"$gv"; then
-            ok "Gradle wrapper runs: Gradle 9.1.0 on JDK 17"
-        elif grep -q '^Gradle 9\.1\.0' <<<"$gv"; then
-            warn "Gradle 9.1.0 runs, but not on JDK 17: $(grep -E 'JVM:' <<<"$gv" | head -n 1)"
-        else
-            bad "gradle wrapper" "./gradlew --version failed"
-            printf '%s\n' "$gv" | tail -n 15 | sed 's/^/        | /'
-        fi
-
+    if [[ "$LEVEL" != "image" ]]; then
         section "Build (needs network on the first run)"
         check "./gradlew :shared:jvmTest :androidApp:assembleDebug" \
             ./gradlew --no-daemon --console=plain :shared:jvmTest :androidApp:assembleDebug
         check "debug APK produced" \
             bash -c 'compgen -G "androidApp/build/outputs/apk/debug/*.apk" >/dev/null'
+    fi
 
-        if [[ "$LEVEL" == "full" ]]; then
-            section "Full verification (what quality.yml runs)"
-            check "./gradlew check" ./gradlew --no-daemon --console=plain check
-            # m8 chains m1, m4, m5, m6 and m7; the chrome-morph gate is separate.
-            for gate in tool/m8_gate.sh tool/sp_chrome_morph_gate.sh; do
-                if [[ -f "$gate" ]]; then
-                    check "bash $gate" bash "$gate"
-                else
-                    warn "$gate not found — skipped"
-                fi
-            done
+    if [[ "$LEVEL" == "full" ]]; then
+        section "Full verification (what quality.yml runs)"
+        check "./gradlew check" ./gradlew --no-daemon --console=plain check
+        # m8 chains m1, m4, m5, m6 and m7; the chrome-morph gate is separate.
+        for gate in tool/m8_gate.sh tool/sp_chrome_morph_gate.sh; do
+            if [[ -f "$gate" ]]; then
+                check "bash $gate" bash "$gate"
+            else
+                warn "$gate not found: skipped"
+            fi
+        done
+    fi
+
+    if [[ "$EMULATOR_RUN" == 1 ]]; then
+        section "Emulator (boot, install, launch)"
+        if [[ -r /dev/kvm && -w /dev/kvm ]]; then
+            check "tool/run_android.sh boots the emulator and starts the app" \
+                bash tool/run_android.sh --no-scrcpy --shutdown
+        else
+            bad "emulator run" "--emulator needs a usable /dev/kvm in the container"
         fi
     fi
 fi
@@ -428,8 +493,10 @@ fi
 # ---------------------------------------------------------------------------
 # Summary
 # ---------------------------------------------------------------------------
+summary_level="$LEVEL"
+[[ "$EMULATOR_RUN" == 1 ]] && summary_level="$LEVEL + emulator"
 printf '\n%sSummary (%s level):%s %d passed, %d warnings, %d failed\n' \
-    "$C_HEAD" "$LEVEL" "$C_OFF" "$PASS" "$WARN" "$FAIL"
+    "$C_HEAD" "$summary_level" "$C_OFF" "$PASS" "$WARN" "$FAIL"
 if [[ "$FAIL" -gt 0 ]]; then
     printf '%sFailed:%s %s\n' "$C_FAIL" "$C_OFF" "${FAILED_CHECKS[*]}"
     exit 1

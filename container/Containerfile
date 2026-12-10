@@ -1,0 +1,217 @@
+# container/Containerfile — the Foglietto development image.
+#
+# Published by .github/workflows/container.yml as
+#   ghcr.io/paolo-santucci/foglietto
+# and documented in CONTAINER.md.
+#
+# Everything needed to build, test and run the Android app is installed here:
+#   - JDK 17 (default JAVA_HOME, the Gradle toolchain the build pins) and
+#     JDK 21 (runs the API 36 leg of the Robolectric matrix)
+#   - Android SDK: cmdline-tools, platform-tools, platforms;android-36,
+#     build-tools;36.0.0, the emulator and the system image that
+#     tool/run_android.sh boots by default, licences accepted
+#   - emulator runtime libraries, Mesa (GPU rendering through /dev/dri),
+#     scrcpy (mirrors the headless emulator into a Wayland window), Xwayland
+#   - the Gradle distribution the wrapper pins, as a seed copied into the
+#     user's ~/.gradle by foglietto-bootstrap
+#   - git, git-filter-repo, gh, vim, ripgrep, shellcheck, python3 and the
+#     tools the structural gates (tool/*.sh) use
+#   - a non-root user `dev` (uid/gid 1000), without sudo
+#
+# Only per-user and per-checkout state is left to foglietto-bootstrap: git
+# identity, GitHub login, local.properties and the Gradle caches.
+#
+# Build context is the REPOSITORY ROOT (the Gradle wrapper is copied in):
+#   podman build -f container/Containerfile -t foglietto .
+#   docker build -f container/Containerfile -t foglietto .
+#
+# linux/amd64 only: Google publishes the Android build tools (aapt2, the
+# emulator) for x86_64 Linux only.
+
+FROM docker.io/library/ubuntu:24.04
+
+ARG USERNAME=dev
+ARG USER_UID=1000
+ARG USER_GID=1000
+
+# Android SDK pins — keep in step with quality.yml / android-release.yml.
+ARG ANDROID_CMDLINE_TOOLS_VERSION=15859902
+# Optional integrity pin for the cmdline-tools zip. When set, the download is
+# verified against it and the build fails on a mismatch.
+ARG ANDROID_CMDLINE_TOOLS_SHA256=""
+ARG ANDROID_PLATFORM=android-36
+ARG ANDROID_BUILD_TOOLS=36.0.0
+# The default system image of tool/run_android.sh.
+ARG ANDROID_EMULATOR_IMAGE="system-images;android-30;google_apis;x86_64"
+
+LABEL org.opencontainers.image.title="foglietto" \
+      org.opencontainers.image.description="Development environment for Foglietto (Kotlin Multiplatform + Android)" \
+      org.opencontainers.image.source="https://github.com/paolo-santucci/foglietto" \
+      org.opencontainers.image.licenses="GPL-3.0-only"
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    LANG=C.UTF-8 \
+    LC_ALL=C.UTF-8 \
+    TZ=Etc/UTC
+
+# ---------------------------------------------------------------------------
+# System packages.
+#   tools:     the required git, git-filter-repo, vim, ripgrep (gh below), plus
+#              what the build, the gates and run_android.sh use (procps for
+#              ps/pgrep, python3, shellcheck, curl, zip/unzip)
+#   JDKs:      17 and 21, headless
+#   emulator:  the libraries its binary links against (also headless), Mesa
+#              for -gpu host, scrcpy, Xwayland and wayland-info
+# ---------------------------------------------------------------------------
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+        bash-completion \
+        ca-certificates \
+        curl \
+        file \
+        git \
+        git-filter-repo \
+        gnupg \
+        jq \
+        less \
+        openjdk-17-jdk-headless \
+        openjdk-21-jdk-headless \
+        openssh-client \
+        procps \
+        python3 \
+        ripgrep \
+        shellcheck \
+        unzip \
+        vim \
+        xz-utils \
+        zip \
+        libasound2t64 \
+        libdrm2 \
+        libegl-mesa0 \
+        libegl1 \
+        libgbm1 \
+        libgl1 \
+        libgl1-mesa-dri \
+        libnss3 \
+        libpulse0 \
+        libx11-xcb1 \
+        libxcomposite1 \
+        libxcursor1 \
+        libxdamage1 \
+        libxi6 \
+        libxkbfile1 \
+        libxrandr2 \
+        libxtst6 \
+        scrcpy \
+        wayland-utils \
+        xwayland \
+ && rm -rf /var/lib/apt/lists/*
+
+# ---------------------------------------------------------------------------
+# GitHub CLI from GitHub's own apt repository (Ubuntu's package lags behind).
+# ---------------------------------------------------------------------------
+RUN install -d -m 0755 /etc/apt/keyrings \
+ && curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
+        -o /etc/apt/keyrings/githubcli-archive-keyring.gpg \
+ && chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg \
+ && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" \
+        > /etc/apt/sources.list.d/github-cli.list \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends gh \
+ && rm -rf /var/lib/apt/lists/*
+
+# ---------------------------------------------------------------------------
+# Non-root user. ubuntu:24.04 ships a user `ubuntu` on uid 1000; it is removed
+# so `dev` can take uid/gid 1000 (what `podman --userns=keep-id` and
+# airtight-box expect). No sudo: root work goes through `podman exec --user
+# root` or `airtight-box --root-run`, never through the development user.
+# The SDK, the Gradle seed and /workspace are created for `dev` here, so the
+# large layers below are written by `dev` directly instead of being chowned.
+# ---------------------------------------------------------------------------
+RUN if id -u ubuntu >/dev/null 2>&1; then userdel --remove ubuntu; fi \
+ && groupadd --gid "${USER_GID}" "${USERNAME}" \
+ && useradd --uid "${USER_UID}" --gid "${USER_GID}" --create-home --shell /bin/bash "${USERNAME}" \
+ && install -d -o "${USER_UID}" -g "${USER_GID}" -m 0755 /opt/android-sdk /opt/gradle-seed /workspace
+
+# ---------------------------------------------------------------------------
+# Java. JDK 17 is the default. JDK 21 sits next to it: run Gradle with
+# JAVA_HOME=$JAVA_HOME_21 for the API 36 leg of the Robolectric matrix. Both
+# live in /usr/lib/jvm, where Gradle's toolchain detection finds them. The
+# /usr/lib/jvm/java-NN symlinks drop the architecture suffix from the paths.
+# ---------------------------------------------------------------------------
+RUN j17="$(dirname "$(dirname "$(readlink -f /usr/lib/jvm/java-17-openjdk-*/bin/javac)")")" \
+ && j21="$(dirname "$(dirname "$(readlink -f /usr/lib/jvm/java-21-openjdk-*/bin/javac)")")" \
+ && ln -s "${j17}" /usr/lib/jvm/java-17 \
+ && ln -s "${j21}" /usr/lib/jvm/java-21 \
+ && update-alternatives --set java  "${j17}/bin/java" \
+ && update-alternatives --set javac "${j17}/bin/javac"
+
+ENV JAVA_HOME=/usr/lib/jvm/java-17 \
+    JAVA_HOME_17=/usr/lib/jvm/java-17 \
+    JAVA_HOME_21=/usr/lib/jvm/java-21 \
+    ANDROID_HOME=/opt/android-sdk \
+    ANDROID_SDK_ROOT=/opt/android-sdk \
+    FOGLIETTO_EMULATOR_IMAGE=${ANDROID_EMULATOR_IMAGE}
+ENV PATH=${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tools:${ANDROID_HOME}/emulator:${PATH}
+
+# ---------------------------------------------------------------------------
+# The same environment for shells that do not inherit the ENV above (su -,
+# sudo -i, SSH, terminal integrations): login shells read /etc/profile.d,
+# interactive non-login bash shells read /etc/bash.bashrc.
+# ---------------------------------------------------------------------------
+COPY container/profile.sh /etc/profile.d/10-foglietto.sh
+RUN chmod 0644 /etc/profile.d/10-foglietto.sh \
+ && printf '\n# Foglietto development defaults (see /etc/profile.d/10-foglietto.sh)\n. /etc/profile.d/10-foglietto.sh\n' \
+        >> /etc/bash.bashrc
+
+USER ${USERNAME}
+
+# ---------------------------------------------------------------------------
+# Android SDK, written by `dev` so sdkmanager can still add packages later.
+# Licences are accepted at build time; see CONTAINER.md.
+# ---------------------------------------------------------------------------
+RUN mkdir -p "${ANDROID_HOME}/cmdline-tools" \
+ && curl -fsSL -o /tmp/cmdline-tools.zip \
+        "https://dl.google.com/android/repository/commandlinetools-linux-${ANDROID_CMDLINE_TOOLS_VERSION}_latest.zip" \
+ && if [ -n "${ANDROID_CMDLINE_TOOLS_SHA256}" ]; then \
+        echo "${ANDROID_CMDLINE_TOOLS_SHA256}  /tmp/cmdline-tools.zip" | sha256sum -c -; \
+    fi \
+ && unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline-tools \
+ && mv /tmp/cmdline-tools/cmdline-tools "${ANDROID_HOME}/cmdline-tools/latest" \
+ && rm -rf /tmp/cmdline-tools /tmp/cmdline-tools.zip \
+ && yes | sdkmanager --licenses > /dev/null \
+ && sdkmanager --install \
+        "platform-tools" \
+        "platforms;${ANDROID_PLATFORM}" \
+        "build-tools;${ANDROID_BUILD_TOOLS}"
+
+# The emulator and its system image (~2 GB) in their own layer, so changes to
+# the build pins above do not download them again.
+RUN yes | sdkmanager --install "emulator" "${ANDROID_EMULATOR_IMAGE}" > /dev/null \
+ && test -x "${ANDROID_HOME}/emulator/emulator" \
+ && test -d "${ANDROID_HOME}/$(printf '%s' "${ANDROID_EMULATOR_IMAGE}" | tr ';' '/')"
+
+# ---------------------------------------------------------------------------
+# Gradle: pre-download the exact distribution gradle-wrapper.properties pins
+# into a seed. foglietto-bootstrap copies it into the user's ~/.gradle, which
+# stays in the user's home (persistent with airtight-box or a volume), so the
+# first ./gradlew does not fetch ~200 MB. Project dependencies change too
+# often to bake in; the bootstrap warms them per checkout.
+# ---------------------------------------------------------------------------
+COPY --chown=${USER_UID}:${USER_GID} gradlew /tmp/gradle-warmup/gradlew
+COPY --chown=${USER_UID}:${USER_GID} gradle/wrapper /tmp/gradle-warmup/gradle/wrapper
+RUN cd /tmp/gradle-warmup \
+ && touch settings.gradle.kts \
+ && GRADLE_USER_HOME=/opt/gradle-seed ./gradlew --no-daemon --version \
+ && cd / \
+ && rm -rf /tmp/gradle-warmup \
+ && find /opt/gradle-seed -mindepth 1 -maxdepth 1 ! -name wrapper -exec rm -rf {} +
+
+# Helper scripts last: editing them does not rebuild the layers above.
+#   foglietto-bootstrap    per-user, per-checkout set-up
+#   foglietto-smoke-test   environment health checks
+COPY container/bootstrap.sh  /usr/local/bin/foglietto-bootstrap
+COPY container/smoke-test.sh /usr/local/bin/foglietto-smoke-test
+
+WORKDIR /workspace
+CMD ["bash", "-l"]
