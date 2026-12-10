@@ -107,9 +107,9 @@ and pull request. On a `v*` tag — or a manual *Android Release* dispatch — i
 uploads that bundle to the Google Play Console (internal testing by default).
 The workflow needs these repository secrets:
 
-- `ANDROID_KEYSTORE_BASE` — the upload keystore, base64-encoded.
+- `ANDROID_KEYSTORE_BASE64` — the upload keystore, base64-encoded.
 - `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
-- `PLAY_SERVICE_ACCOUNT_JSON_BASE` — a Play Developer API service-account key,
+- `PLAY_SERVICE_ACCOUNT_JSON_BASE64` — a Play Developer API service-account key,
   base64-encoded.
 
 Without them the release bundle still builds, unsigned, and the log says so.
