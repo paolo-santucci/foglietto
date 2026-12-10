@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The *_works helpers below are called indirectly through check(); shellcheck
-# cannot see that and reports them as unreachable.
-# shellcheck disable=SC2317
+# cannot see that and reports them as unreachable (SC2317) or never invoked
+# (SC2329, newer releases).
+# shellcheck disable=SC2317,SC2329
 #
 # container/smoke-test.sh — health checks for the Foglietto development
 # container. Installed in the image as `foglietto-smoke-test`.
