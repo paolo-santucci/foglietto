@@ -54,14 +54,17 @@ docs/           Product vision, behaviour spec and UI design bible (kept locally
 
 ### Development container
 
-A container image has the whole Linux toolchain for the shared code and the
-Android app: JDK 17 and 21, the Android SDK, the emulator with its system
-image, Gradle, `git`, `git-filter-repo`, `gh`, `vim` and `ripgrep`. GitHub
-Actions publishes it to GHCR as `ghcr.io/paolo-santucci/foglietto`.
+A container image has the Linux toolchain for the shared code and the Android
+app: JDK 17 and 21, the emulator's runtime, Gradle, `git`, `git-filter-repo`,
+`gh`, `vim` and `ripgrep`. The Android SDK cannot be redistributed, so
+`foglietto-bootstrap` installs it into your home after you accept its
+licences. GitHub Actions publishes the image to GHCR as
+`ghcr.io/paolo-santucci/foglietto`.
 
 ```bash
 podman run -it --rm --userns=keep-id:uid=1000,gid=1000 \
-    -v "$PWD":/workspace:Z ghcr.io/paolo-santucci/foglietto:latest
+    -v "$PWD":/workspace:Z -v foglietto-home:/home/dev \
+    ghcr.io/paolo-santucci/foglietto:latest
 foglietto-bootstrap
 ```
 
