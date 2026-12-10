@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The *_works helpers below are called indirectly through check(); shellcheck
-# cannot see that and reports them as unreachable.
-# shellcheck disable=SC2317
+# cannot see that and reports them as unreachable (SC2317) or never invoked
+# (SC2329, newer releases).
+# shellcheck disable=SC2317,SC2329
 #
 # container/smoke-test.sh — health checks for the Foglietto development
 # container. Installed in the image as `foglietto-smoke-test`.
@@ -9,10 +10,13 @@
 # Levels, each one including the previous:
 #
 #   (default)   image: user, locale, required tools (exercised, not just found
-#               on PATH), both JDKs, the Android SDK and emulator packages, the
-#               Gradle seed, and what the host passed in (/dev/kvm, GPU render
-#               node, Wayland display). No repository, no network.
-#   --project   also the checkout in the current directory (or --repo DIR):
+#               on PATH), both JDKs, the emulator's runtime, the Gradle seed,
+#               the Android SDK in the user's home if foglietto-bootstrap has
+#               installed it (a warning if not), and what the host passed in
+#               (/dev/kvm, GPU render node, Wayland display). No repository,
+#               no network.
+#   --project   also the Android SDK (required from this level on) and the
+#               checkout in the current directory (or --repo DIR):
 #               git can read it, local.properties, the Gradle wrapper runs on
 #               JDK 17 and finds both toolchains, then builds the debug APK and
 #               runs the shared JVM tests. Needs network the first time.
@@ -274,57 +278,74 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 4. Android SDK and emulator
+# 4. Android SDK (installed by foglietto-bootstrap into the user's home) and
+#    the emulator runtime (in the image)
 # ---------------------------------------------------------------------------
 section "Android SDK and emulator"
 
 ANDROID_PLATFORM="android-36"
 ANDROID_BUILD_TOOLS="36.0.0"
 EMULATOR_IMAGE="${FOGLIETTO_EMULATOR_IMAGE:-system-images;android-30;google_apis;x86_64}"
+SDK="${ANDROID_HOME:-/nonexistent}"
+EMULATOR_BIN="$SDK/emulator/emulator"
 
-if [[ -n "${ANDROID_HOME:-}" && -d "$ANDROID_HOME" ]]; then
-    ok "ANDROID_HOME exists ($ANDROID_HOME)"
-    if [[ "${ANDROID_SDK_ROOT:-}" == "$ANDROID_HOME" ]]; then
-        ok "ANDROID_SDK_ROOT matches ANDROID_HOME"
-    else
-        warn "ANDROID_SDK_ROOT ('${ANDROID_SDK_ROOT:-<unset>}') differs from ANDROID_HOME"
-    fi
-    if [[ -w "$ANDROID_HOME" ]]; then
+# missing_sdk <name> <explanation>: a failure from --project on, a warning for
+# the image alone (the SDK is per user and may simply not be installed yet).
+missing_sdk() {
+    if [[ "$LEVEL" == "image" && "$EMULATOR_RUN" == 0 ]]; then warn "$2"; else bad "$1" "$2"; fi
+}
+
+if [[ "${ANDROID_SDK_ROOT:-}" == "${ANDROID_HOME:-}" ]]; then
+    ok "ANDROID_HOME=${ANDROID_HOME:-<unset>} (ANDROID_SDK_ROOT matches)"
+else
+    warn "ANDROID_SDK_ROOT ('${ANDROID_SDK_ROOT:-<unset>}') differs from ANDROID_HOME ('${ANDROID_HOME:-<unset>}')"
+fi
+
+if [[ ! -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]]; then
+    missing_sdk "Android SDK" "the Android SDK is not installed in $SDK yet: run 'foglietto-bootstrap'"
+else
+    ok "Android command-line tools installed in $SDK"
+    if [[ -w "$SDK" ]]; then
         ok "ANDROID_HOME is writable (sdkmanager can add packages)"
     else
         warn "ANDROID_HOME is not writable by $(id -un) (uid $(id -u)): sdkmanager cannot add packages"
     fi
-else
-    bad "ANDROID_HOME" "ANDROID_HOME '${ANDROID_HOME:-<unset>}' does not exist"
-fi
-
-if command -v sdkmanager >/dev/null 2>&1; then
+    if [[ -f "$SDK/licenses/android-sdk-license" ]]; then
+        ok "Android SDK licence accepted"
+    else
+        bad "SDK licences" "no accepted Android SDK licence: run 'foglietto-bootstrap' in a terminal"
+    fi
     # First column of `sdkmanager --list_installed` is the package path.
-    installed=$(sdkmanager --list_installed 2>/dev/null | awk -F'|' 'NF > 1 { gsub(/[[:space:]]/, "", $1); print $1 }')
-    for pkg in "platform-tools" "platforms;$ANDROID_PLATFORM" "build-tools;$ANDROID_BUILD_TOOLS" "emulator" "$EMULATOR_IMAGE"; do
+    installed=$("$SDK/cmdline-tools/latest/bin/sdkmanager" --list_installed 2>/dev/null \
+        | awk -F'|' 'NF > 1 { gsub(/[[:space:]]/, "", $1); print $1 }')
+    for pkg in "platform-tools" "platforms;$ANDROID_PLATFORM" "build-tools;$ANDROID_BUILD_TOOLS"; do
         if grep -qxF -- "$pkg" <<<"$installed"; then
             ok "SDK package installed: $pkg"
         else
-            bad "SDK $pkg" "SDK package missing: $pkg (sdkmanager \"$pkg\")"
+            bad "SDK $pkg" "SDK package missing: $pkg (run 'foglietto-bootstrap')"
         fi
     done
-else
-    bad "sdkmanager" "sdkmanager not on PATH (expected \$ANDROID_HOME/cmdline-tools/latest/bin)"
+    check "adb runs" "$SDK/platform-tools/adb" version
+    BT="$SDK/build-tools/$ANDROID_BUILD_TOOLS"
+    check "aapt2 runs (build-tools $ANDROID_BUILD_TOOLS)" "$BT/aapt2" version
+    check "d8 runs (build-tools $ANDROID_BUILD_TOOLS)" "$BT/d8" --version
+    check "android.jar present for $ANDROID_PLATFORM" test -s "$SDK/platforms/$ANDROID_PLATFORM/android.jar"
+
+    if [[ -x "$EMULATOR_BIN" ]]; then
+        # -version loads the emulator and its shared libraries without a device.
+        check "emulator runs (the image has its runtime libraries)" "$EMULATOR_BIN" -version
+        if grep -qxF -- "$EMULATOR_IMAGE" <<<"$installed"; then
+            ok "system image installed: $EMULATOR_IMAGE"
+        else
+            missing_sdk "system image" "system image missing: $EMULATOR_IMAGE (foglietto-bootstrap --with-emulator)"
+        fi
+    elif [[ "$EMULATOR_RUN" == 1 ]]; then
+        bad "emulator" "the emulator is not installed: run 'foglietto-bootstrap --with-emulator'"
+    else
+        warn "the emulator is not installed (optional): 'foglietto-bootstrap --with-emulator'"
+    fi
 fi
 
-if [[ -f "${ANDROID_HOME:-/nonexistent}/licenses/android-sdk-license" ]]; then
-    ok "Android SDK licence accepted"
-else
-    bad "SDK licences" "no accepted Android SDK licence (yes | sdkmanager --licenses)"
-fi
-
-check "adb runs" adb version
-BT="${ANDROID_HOME:-/nonexistent}/build-tools/$ANDROID_BUILD_TOOLS"
-check "aapt2 runs (build-tools $ANDROID_BUILD_TOOLS)" "$BT/aapt2" version
-check "d8 runs (build-tools $ANDROID_BUILD_TOOLS)" "$BT/d8" --version
-check "android.jar present for $ANDROID_PLATFORM" test -s "${ANDROID_HOME:-/nonexistent}/platforms/$ANDROID_PLATFORM/android.jar"
-# -version loads the emulator binary and its shared libraries without a device.
-check "emulator runs (its runtime libraries are installed)" "${ANDROID_HOME:-/nonexistent}/emulator/emulator" -version
 check "scrcpy runs" scrcpy --version
 if command -v Xwayland >/dev/null 2>&1; then
     ok "Xwayland installed (for the emulator's own X11 window)"
@@ -342,8 +363,10 @@ if [[ ! -e /dev/kvm ]]; then
     warn "/dev/kvm not passed in: the emulator cannot run (airtight-box --kvm, or podman --device /dev/kvm)"
 elif [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
     bad "KVM access" "/dev/kvm is present but $(id -un) cannot open it ($(stat -c '%U:%G %a' /dev/kvm)); add --group-add keep-groups"
+elif [[ -x "$EMULATOR_BIN" ]]; then
+    check "KVM acceleration usable (emulator -accel-check)" "$EMULATOR_BIN" -accel-check
 else
-    check "KVM acceleration usable (emulator -accel-check)" "${ANDROID_HOME:-/nonexistent}/emulator/emulator" -accel-check
+    ok "/dev/kvm is passed in and usable by $(id -un)"
 fi
 
 if compgen -G '/dev/dri/renderD*' >/dev/null; then
@@ -420,7 +443,7 @@ if [[ -n "$REPO_DIR" && ( "$LEVEL" != "image" || "$EMULATOR_RUN" == 1 ) ]]; then
 
     if [[ -f local.properties ]]; then
         sdk_dir=$(sed -n 's/^sdk\.dir=//p' local.properties | tail -n 1)
-        if [[ -z "$sdk_dir" || "$sdk_dir" == "${ANDROID_HOME:-}" ]]; then
+        if [[ -z "$sdk_dir" || "$sdk_dir" == "${ANDROID_HOME:-}" || "$sdk_dir" -ef "${ANDROID_HOME:-}" ]]; then
             ok "local.properties is consistent with ANDROID_HOME"
         else
             bad "local.properties" "local.properties sets sdk.dir=$sdk_dir but the container SDK is $ANDROID_HOME (a host file leaked in? run foglietto-bootstrap)"

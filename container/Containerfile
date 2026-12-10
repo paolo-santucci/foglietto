@@ -4,21 +4,21 @@
 #   ghcr.io/paolo-santucci/foglietto
 # and documented in CONTAINER.md.
 #
-# Everything needed to build, test and run the Android app is installed here:
+# Everything that may be redistributed is installed here:
 #   - JDK 17 (default JAVA_HOME, the Gradle toolchain the build pins) and
 #     JDK 21 (runs the API 36 leg of the Robolectric matrix)
-#   - Android SDK: cmdline-tools, platform-tools, platforms;android-36,
-#     build-tools;36.0.0, the emulator and the system image that
-#     tool/run_android.sh boots by default, licences accepted
-#   - emulator runtime libraries, Mesa (GPU rendering through /dev/dri),
-#     scrcpy (mirrors the headless emulator into a Wayland window), Xwayland
+#   - the Android emulator's runtime libraries, Mesa (GPU rendering through
+#     /dev/dri), scrcpy (mirrors a headless emulator into a Wayland window)
+#     and Xwayland
 #   - the Gradle distribution the wrapper pins, as a seed copied into the
 #     user's ~/.gradle by foglietto-bootstrap
 #   - git, git-filter-repo, gh, vim, ripgrep, shellcheck, python3 and the
 #     tools the structural gates (tool/*.sh) use
 #   - a non-root user `dev` (uid/gid 1000), without sudo
 #
-# Only per-user and per-checkout state is left to foglietto-bootstrap: git
+# NOT here: the Android SDK. Its licence forbids redistribution and each user
+# must accept it, so foglietto-bootstrap installs it into ~/Android/Sdk, in
+# the user's home. The bootstrap also sets up the other per-user state: git
 # identity, GitHub login, local.properties and the Gradle caches.
 #
 # Build context is the REPOSITORY ROOT (the Gradle wrapper is copied in):
@@ -34,15 +34,6 @@ ARG USERNAME=dev
 ARG USER_UID=1000
 ARG USER_GID=1000
 
-# Android SDK pins — keep in step with quality.yml / android-release.yml.
-ARG ANDROID_CMDLINE_TOOLS_VERSION=15859902
-# Optional integrity pin for the cmdline-tools zip. When set, the download is
-# verified against it and the build fails on a mismatch.
-ARG ANDROID_CMDLINE_TOOLS_SHA256=""
-ARG ANDROID_PLATFORM=android-36
-ARG ANDROID_BUILD_TOOLS=36.0.0
-# The default system image of tool/run_android.sh.
-ARG ANDROID_EMULATOR_IMAGE="system-images;android-30;google_apis;x86_64"
 
 LABEL org.opencontainers.image.title="foglietto" \
       org.opencontainers.image.description="Development environment for Foglietto (Kotlin Multiplatform + Android)" \
@@ -125,13 +116,12 @@ RUN install -d -m 0755 /etc/apt/keyrings \
 # so `dev` can take uid/gid 1000 (what `podman --userns=keep-id` and
 # airtight-box expect). No sudo: root work goes through `podman exec --user
 # root` or `airtight-box --root-run`, never through the development user.
-# The SDK, the Gradle seed and /workspace are created for `dev` here, so the
-# large layers below are written by `dev` directly instead of being chowned.
+# The Gradle seed and /workspace are created for `dev` here.
 # ---------------------------------------------------------------------------
 RUN if id -u ubuntu >/dev/null 2>&1; then userdel --remove ubuntu; fi \
  && groupadd --gid "${USER_GID}" "${USERNAME}" \
  && useradd --uid "${USER_UID}" --gid "${USER_GID}" --create-home --shell /bin/bash "${USERNAME}" \
- && install -d -o "${USER_UID}" -g "${USER_GID}" -m 0755 /opt/android-sdk /opt/gradle-seed /workspace
+ && install -d -o "${USER_UID}" -g "${USER_GID}" -m 0755 /opt/gradle-seed /workspace
 
 # ---------------------------------------------------------------------------
 # Java. JDK 17 is the default. JDK 21 sits next to it: run Gradle with
@@ -146,13 +136,11 @@ RUN j17="$(dirname "$(dirname "$(readlink -f /usr/lib/jvm/java-17-openjdk-*/bin/
  && update-alternatives --set java  "${j17}/bin/java" \
  && update-alternatives --set javac "${j17}/bin/javac"
 
+# ANDROID_HOME depends on the home directory, which differs between Podman
+# (/home/dev) and airtight-box (/home/NAME): profile.sh sets it, and PATH.
 ENV JAVA_HOME=/usr/lib/jvm/java-17 \
     JAVA_HOME_17=/usr/lib/jvm/java-17 \
-    JAVA_HOME_21=/usr/lib/jvm/java-21 \
-    ANDROID_HOME=/opt/android-sdk \
-    ANDROID_SDK_ROOT=/opt/android-sdk \
-    FOGLIETTO_EMULATOR_IMAGE=${ANDROID_EMULATOR_IMAGE}
-ENV PATH=${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tools:${ANDROID_HOME}/emulator:${PATH}
+    JAVA_HOME_21=/usr/lib/jvm/java-21
 
 # ---------------------------------------------------------------------------
 # The same environment for shells that do not inherit the ENV above (su -,
@@ -165,31 +153,6 @@ RUN chmod 0644 /etc/profile.d/10-foglietto.sh \
         >> /etc/bash.bashrc
 
 USER ${USERNAME}
-
-# ---------------------------------------------------------------------------
-# Android SDK, written by `dev` so sdkmanager can still add packages later.
-# Licences are accepted at build time; see CONTAINER.md.
-# ---------------------------------------------------------------------------
-RUN mkdir -p "${ANDROID_HOME}/cmdline-tools" \
- && curl -fsSL -o /tmp/cmdline-tools.zip \
-        "https://dl.google.com/android/repository/commandlinetools-linux-${ANDROID_CMDLINE_TOOLS_VERSION}_latest.zip" \
- && if [ -n "${ANDROID_CMDLINE_TOOLS_SHA256}" ]; then \
-        echo "${ANDROID_CMDLINE_TOOLS_SHA256}  /tmp/cmdline-tools.zip" | sha256sum -c -; \
-    fi \
- && unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline-tools \
- && mv /tmp/cmdline-tools/cmdline-tools "${ANDROID_HOME}/cmdline-tools/latest" \
- && rm -rf /tmp/cmdline-tools /tmp/cmdline-tools.zip \
- && yes | sdkmanager --licenses > /dev/null \
- && sdkmanager --install \
-        "platform-tools" \
-        "platforms;${ANDROID_PLATFORM}" \
-        "build-tools;${ANDROID_BUILD_TOOLS}"
-
-# The emulator and its system image (~2 GB) in their own layer, so changes to
-# the build pins above do not download them again.
-RUN yes | sdkmanager --install "emulator" "${ANDROID_EMULATOR_IMAGE}" > /dev/null \
- && test -x "${ANDROID_HOME}/emulator/emulator" \
- && test -d "${ANDROID_HOME}/$(printf '%s' "${ANDROID_EMULATOR_IMAGE}" | tr ';' '/')"
 
 # ---------------------------------------------------------------------------
 # Gradle: pre-download the exact distribution gradle-wrapper.properties pins

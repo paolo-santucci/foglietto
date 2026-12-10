@@ -2,20 +2,23 @@
 # container/bootstrap.sh — per-user, per-checkout set-up for the Foglietto
 # development container. Installed in the image as `foglietto-bootstrap`.
 #
-# The image carries every package and the whole toolchain, the Android
-# emulator included. This script covers only what an image must not or cannot
-# carry, because it is personal or belongs to one checkout:
+# The image carries every package that may be redistributed. This script
+# covers what an image must not or cannot carry, because it is personal,
+# needs your consent, or belongs to one checkout:
 #
 #   1. git identity (user.name / user.email)       personal data
 #   2. GitHub CLI login                             a personal secret
 #   3. the checkout: found, or cloned with --clone
 #   4. git safe.directory, only when git refuses a checkout owned by another uid
-#   5. local.properties pointing at the container's Android SDK (gitignored)
-#   6. the Gradle distribution, copied from the image's seed into ~/.gradle,
+#   5. the Android SDK, installed into ~/Android/Sdk after you accept its
+#      licences (they forbid shipping it in an image); with --with-emulator
+#      also the emulator and the system image tool/run_android.sh boots
+#   6. local.properties pointing at that SDK (gitignored)
+#   7. the Gradle distribution, copied from the image's seed into ~/.gradle,
 #      and the project's dependencies, warmed per checkout
-#   7. a report on what the emulator needs from the host: /dev/kvm, a GPU
+#   8. a report on what the emulator needs from the host: /dev/kvm, a GPU
 #      render node, a Wayland display for scrcpy
-#   8. a final smoke test (foglietto-smoke-test)
+#   9. a final smoke test (foglietto-smoke-test)
 #
 # Release signing material (upload keystore, Play service account) is NEVER
 # set up here or stored in the image: it exists only as CI secrets.
@@ -27,12 +30,23 @@ set -uo pipefail
 
 INTERACTIVE="auto"
 SKIP_GRADLE=0
+SKIP_SDK=0
+WITH_EMULATOR=0
+ACCEPT_LICENSES=0
 SKIP_SMOKE=0
 SMOKE_LEVEL=""
 REPO_DIR=""
 CLONE_DIR=""
 REPO_URL="${FOGLIETTO_REPO_URL:-https://github.com/paolo-santucci/foglietto.git}"
 GRADLE_SEED=/opt/gradle-seed
+
+# Android SDK pins: keep in step with quality.yml / android-release.yml.
+ANDROID_CMDLINE_TOOLS_VERSION="${ANDROID_CMDLINE_TOOLS_VERSION:-15859902}"
+# Optional: the published SHA-256 of the command-line tools zip.
+ANDROID_CMDLINE_TOOLS_SHA256="${ANDROID_CMDLINE_TOOLS_SHA256:-}"
+ANDROID_PACKAGES=("platform-tools" "platforms;android-36" "build-tools;36.0.0")
+# The default system image of tool/run_android.sh.
+EMULATOR_IMAGE="${FOGLIETTO_EMULATOR_IMAGE:-system-images;android-30;google_apis;x86_64}"
 
 usage() {
     cat <<EOF
@@ -44,6 +58,13 @@ Usage: foglietto-bootstrap [options]
                        directory, then /workspace, then ~/foglietto)
   --clone[=DIR]        clone the repository into DIR (default ~/foglietto)
                        when no checkout is found
+  --accept-android-licenses
+                       accept the Android SDK licences without showing them.
+                       Use it only if you have read and agree to them:
+                       https://developer.android.com/studio/terms
+  --with-emulator      also install the emulator and its system image
+                       (about 2 GB; the emulator needs /dev/kvm)
+  --skip-android-sdk   do not install or update the Android SDK
   --skip-gradle        do not warm the Gradle dependency cache
   --skip-smoke-test    do not run foglietto-smoke-test at the end
   --smoke-level LEVEL  image | project | full  (default: image)
@@ -56,6 +77,9 @@ while [[ $# -gt 0 ]]; do
         --non-interactive) INTERACTIVE=0 ;;
         --interactive)     INTERACTIVE=1 ;;
         --skip-gradle)     SKIP_GRADLE=1 ;;
+        --skip-android-sdk) SKIP_SDK=1 ;;
+        --with-emulator)   WITH_EMULATOR=1 ;;
+        --accept-android-licenses) ACCEPT_LICENSES=1 ;;
         --skip-smoke-test) SKIP_SMOKE=1 ;;
         --smoke-level)     [[ $# -ge 2 ]] || { echo "--smoke-level needs a value" >&2; exit 2; }
                            SMOKE_LEVEL="$2"; shift ;;
@@ -217,7 +241,82 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 5. local.properties
+# 5. Android SDK, in the user's home
+# ---------------------------------------------------------------------------
+step "Android SDK ($ANDROID_HOME)"
+SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+
+install_cmdline_tools() {
+    local tmp url
+    url="https://dl.google.com/android/repository/commandlinetools-linux-${ANDROID_CMDLINE_TOOLS_VERSION}_latest.zip"
+    tmp=$(mktemp -d) || return 1
+    info "downloading the command-line tools (build $ANDROID_CMDLINE_TOOLS_VERSION)"
+    if ! curl -fsSL --retry 3 -o "$tmp/tools.zip" "$url"; then
+        rm -rf "$tmp"; return 1
+    fi
+    if [[ -n "$ANDROID_CMDLINE_TOOLS_SHA256" ]] \
+        && ! sha256sum -c - <<<"$ANDROID_CMDLINE_TOOLS_SHA256  $tmp/tools.zip" >/dev/null; then
+        error "checksum mismatch for $url"
+        rm -rf "$tmp"; return 1
+    fi
+    unzip -q "$tmp/tools.zip" -d "$tmp" \
+        && mkdir -p "$ANDROID_HOME/cmdline-tools" \
+        && rm -rf "$ANDROID_HOME/cmdline-tools/latest" \
+        && mv "$tmp/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+    local rc=$?
+    rm -rf "$tmp"
+    return "$rc"
+}
+
+licences_accepted() { [[ -f "$ANDROID_HOME/licenses/android-sdk-license" ]]; }
+
+if [[ "$SKIP_SDK" == 1 ]]; then
+    info "skipped (--skip-android-sdk)"
+elif ! mkdir -p "$ANDROID_HOME" 2>/dev/null || [[ ! -w "$ANDROID_HOME" ]]; then
+    error "$ANDROID_HOME is not writable by $(id -un)"
+else
+    if [[ -x "$SDKMANAGER" ]]; then
+        info "command-line tools present"
+    elif ! install_cmdline_tools; then
+        error "could not install the Android command-line tools (network?)"
+    fi
+    if [[ -x "$SDKMANAGER" ]]; then
+        if licences_accepted; then
+            info "licences already accepted"
+        elif [[ "$ACCEPT_LICENSES" == 1 ]]; then
+            yes 2>/dev/null | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+            info "licences accepted (--accept-android-licenses)"
+        elif [[ "$INTERACTIVE" == 1 ]]; then
+            info "read each licence and answer y to accept it"
+            "$SDKMANAGER" --licenses </dev/tty || true
+        fi
+        if ! licences_accepted; then
+            todo "accept the Android SDK licences: run 'foglietto-bootstrap' in a terminal, or add --accept-android-licenses once you have read them"
+        else
+            wanted=("${ANDROID_PACKAGES[@]}")
+            [[ "$WITH_EMULATOR" == 1 ]] && wanted+=("emulator" "$EMULATOR_IMAGE")
+            installed=$("$SDKMANAGER" --list_installed 2>/dev/null \
+                | awk -F'|' 'NF > 1 { gsub(/[[:space:]]/, "", $1); print $1 }')
+            missing=()
+            for pkg in "${wanted[@]}"; do
+                grep -qxF -- "$pkg" <<<"$installed" || missing+=("$pkg")
+            done
+            if [[ ${#missing[@]} -eq 0 ]]; then
+                info "packages up to date: ${wanted[*]}"
+            else
+                info "installing: ${missing[*]}"
+                if "$SDKMANAGER" --install "${missing[@]}" </dev/null >/dev/null; then
+                    info "installed"
+                else
+                    error "sdkmanager could not install ${missing[*]} (network? a licence not accepted yet?)"
+                fi
+            fi
+        fi
+    fi
+fi
+
+# ---------------------------------------------------------------------------
+# 6. local.properties
 # ---------------------------------------------------------------------------
 step "Android: local.properties"
 if [[ -n "$REPO_DIR" ]]; then
@@ -242,7 +341,7 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 6. Gradle: distribution from the image seed, then project dependencies
+# 7. Gradle: distribution from the image seed, then project dependencies
 # ---------------------------------------------------------------------------
 step "Gradle"
 GUH="${GRADLE_USER_HOME:-$HOME/.gradle}"
@@ -263,7 +362,9 @@ if [[ -d "$GRADLE_SEED/wrapper/dists" ]]; then
 else
     info "no Gradle seed in this image: the first ./gradlew downloads the distribution"
 fi
-if [[ -n "$REPO_DIR" && "$SKIP_GRADLE" == 0 ]]; then
+if [[ -n "$REPO_DIR" && "$SKIP_GRADLE" == 0 && ! -x "$SDKMANAGER" ]]; then
+    info "dependency warm-up skipped: the Android SDK is not installed yet"
+elif [[ -n "$REPO_DIR" && "$SKIP_GRADLE" == 0 ]]; then
     # Configuring every project resolves the plugins (AGP, Kotlin) and the
     # dependency graph declared in gradle/libs.versions.toml.
     if (cd "$REPO_DIR" && ./gradlew --no-daemon --console=plain --quiet help \
@@ -277,11 +378,11 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 7. Emulator: what it needs from the host
+# 8. Emulator: what it needs from the host
 # ---------------------------------------------------------------------------
 step "Android emulator"
 if [[ ! -x "$ANDROID_HOME/emulator/emulator" ]]; then
-    todo "the emulator is not in this image: pull a current ghcr.io/paolo-santucci/foglietto"
+    todo "the emulator is not installed: run 'foglietto-bootstrap --with-emulator' (needs /dev/kvm to be useful)"
 elif [[ ! -e /dev/kvm ]]; then
     todo "/dev/kvm is not in the container: recreate it with --kvm (airtight-box) or --device /dev/kvm (podman). See CONTAINER.md, 'Android emulator'"
 elif [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
@@ -304,7 +405,7 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 8. Smoke test
+# 9. Smoke test
 # ---------------------------------------------------------------------------
 smoke_rc=0
 if [[ "$SKIP_SMOKE" == 0 ]]; then
