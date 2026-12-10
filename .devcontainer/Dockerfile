@@ -152,6 +152,16 @@ RUN mkdir -p "${ANDROID_HOME}/cmdline-tools" \
  && chown -R "${USERNAME}:${USERNAME}" "${ANDROID_HOME}"
 
 # ---------------------------------------------------------------------------
+# The same environment for shells that do not inherit the ENV above (su -,
+# sudo -i, distrobox, toolbox, SSH): login shells read /etc/profile.d, and
+# interactive non-login bash shells read /etc/bash.bashrc.
+# ---------------------------------------------------------------------------
+COPY .devcontainer/profile.sh /etc/profile.d/10-foglietto-devcontainer.sh
+RUN chmod 0644 /etc/profile.d/10-foglietto-devcontainer.sh \
+ && printf '\n# Foglietto dev container defaults (see /etc/profile.d/10-foglietto-devcontainer.sh)\n. /etc/profile.d/10-foglietto-devcontainer.sh\n' \
+        >> /etc/bash.bashrc
+
+# ---------------------------------------------------------------------------
 # Helper scripts, installed on PATH:
 #   foglietto-smoke-test   environment health checks
 #   foglietto-bootstrap    per-user set-up that cannot be baked into an image

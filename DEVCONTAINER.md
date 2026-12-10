@@ -260,6 +260,38 @@ not 1000, the checkout is not writable from the container. Use the
 (`updateRemoteUserUID`), or rootless Podman with keep-id. Docker Desktop on
 macOS and Windows does not have this problem.
 
+### Other ways of entering the container
+
+Some tools start shells without the image's `ENV`: distrobox and toolbox
+(which also use your host user and home directory), `su -`, `sudo -i`, SSH,
+or `docker exec`/`podman exec` as a user other than `vscode`. For those
+shells the image repeats its defaults in
+`/etc/profile.d/10-foglietto-devcontainer.sh`: `JAVA_HOME`, `JAVA_HOME_17`,
+`JAVA_HOME_21`, `ANDROID_HOME`, `ANDROID_SDK_ROOT`, the SDK directories on
+`PATH`, and `LANG=C.UTF-8`. Login shells read the file, and so do
+interactive bash shells through `/etc/bash.bashrc`. A value that is already
+set is never overridden.
+
+If a command runs without a shell (for example
+`podman exec CONTAINER ./gradlew ...`), use `bash -lc '...'` or load the
+file first:
+
+```bash
+. /etc/profile.d/10-foglietto-devcontainer.sh
+```
+
+`foglietto-smoke-test` and `foglietto-bootstrap` load it themselves. The
+smoke test warns, naming the variables, when the calling shell did not have
+them.
+
+As a user other than `vscode`:
+
+- Gradle uses `~/.gradle` in your own home directory, so the first build
+  downloads the Gradle distribution.
+- `/opt/android-sdk` is read-only unless your uid is 1000, so
+  `foglietto-bootstrap --with-emulator` cannot add packages. Run
+  `sudo chown -R "$(id -u)" /opt/android-sdk` if you have `sudo`.
+
 ## Bootstrap script
 
 `.devcontainer/bootstrap.sh`, also on `PATH` as `foglietto-bootstrap`, handles
@@ -436,4 +468,5 @@ default in the Dockerfile. A mismatch then fails the build.
 | `denied` / `unauthorized` pulling from ghcr.io | The package is still private; make it public or `docker login ghcr.io` (see above) |
 | `exec format error` or very slow builds on Apple silicon | The image is amd64-only; keep `--platform=linux/amd64` and enable Rosetta (Docker Desktop: *Use Rosetta for x86_64/amd64 emulation*) |
 | Robolectric warns that only API 26 ran | Expected on JDK 17; see [the JDK 21 section](#running-the-full-robolectric-matrix-jdk-21) |
+| `JAVA_HOME '<unset>'`, `ANDROID_HOME '<unset>'`, `sdkmanager not on PATH` | The shell was started without the image's `ENV` (distrobox, toolbox, `su -`, exec as another user). Use a login shell (`bash -l`) or `. /etc/profile.d/10-foglietto-devcontainer.sh`; see [Other ways of entering the container](#other-ways-of-entering-the-container). Images published before this fix do not have that file, so pull the latest image |
 | `postCreateCommand failed` when VS Code opens the container | The smoke test found a problem; the log shows which check failed and how to fix it. The container stays usable. Run `foglietto-smoke-test` again after fixing |
