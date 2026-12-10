@@ -963,7 +963,11 @@ build_emu_args() {
     if ((TCG_MODE == 1)); then
         # Software CPU.  Required where KVM is reported usable by
         # `emulator -accel-check` yet the accelerated CPU init crashes: nested
-        # virtualisation and containers.
+        # virtualisation and containers.  Emulator 37 and later refuse
+        # -accel off ("Software CPU emulation (-accel off) is not supported")
+        # unless ANDROID_I_WANT_MY_TCG=yes is in their environment;
+        # boot_attempt exports it before a software start, keeping a value
+        # the user set.
         emu_args+=( -accel off )
     fi
     if ((RETRY_READ_ONLY == 1)); then
@@ -1013,6 +1017,9 @@ boot_attempt() {
     # parent, closed terminal).  setsid makes it a session leader that outlives
     # the caller; nohup and a bare background job remain as fallbacks for hosts
     # without setsid.
+    if ((TCG_MODE == 1)); then
+        export ANDROID_I_WANT_MY_TCG="${ANDROID_I_WANT_MY_TCG:-yes}"
+    fi
     if command -v setsid >/dev/null 2>&1; then
         setsid nohup "$EMULATOR" "${emu_args[@]}" >"$EMU_LOG" 2>&1 </dev/null &
     elif command -v nohup >/dev/null 2>&1; then
