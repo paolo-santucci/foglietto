@@ -43,13 +43,24 @@ Both are still under development.
 ## Development
 
 ```text
-shared/     Kotlin Multiplatform domain and data code, with common and JVM tests
-iosApp/     Native iOS app, Swift package bridge, unit tests and UI tests
-androidApp/ Native Android app (Jetpack Compose)
-tool/       Structural verification scripts
-.github/    Quality checks plus the iOS and Android build/release workflows
-docs/       Product vision, behaviour spec and UI design bible (kept locally, not versioned)
+shared/         Kotlin Multiplatform domain and data code, with common and JVM tests
+iosApp/         Native iOS app, Swift package bridge, unit tests and UI tests
+androidApp/     Native Android app (Jetpack Compose)
+tool/           Structural verification scripts
+.devcontainer/  Prebuilt development container (see DEVCONTAINER.md)
+.github/        Quality checks, the iOS and Android build/release workflows, and the dev container image build
+docs/           Product vision, behaviour spec and UI design bible (kept locally, not versioned)
 ```
+
+### Dev container
+
+A prebuilt development container has the whole Linux toolchain: JDK 17 and 21,
+the Android SDK, Gradle, `git`, `git-filter-repo`, `gh`, `vim` and `ripgrep`.
+GitHub Actions publishes it to GHCR as
+`ghcr.io/paolo-santucci/foglietto-devcontainer`. Open the repository in VS Code
+and choose **Reopen in Container**, or start a Codespace. It also works with
+Podman. Setup, the bootstrap script and the smoke tests are described in
+**[DEVCONTAINER.md](DEVCONTAINER.md)**.
 
 ### Shared code on Linux or macOS
 

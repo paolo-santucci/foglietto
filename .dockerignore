@@ -1,0 +1,9 @@
+# Build context for .devcontainer/Dockerfile is the repository root, but the
+# image only needs the Gradle wrapper and the two .devcontainer scripts.
+# Everything else is excluded so builds stay fast and never pick up secrets or
+# local build output.
+*
+!gradlew
+!gradle/wrapper/**
+!.devcontainer/smoke-test.sh
+!.devcontainer/bootstrap.sh

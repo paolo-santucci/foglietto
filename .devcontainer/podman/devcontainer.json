@@ -1,0 +1,50 @@
+// Foglietto dev container for ROOTLESS PODMAN (VS Code with
+// "dev.containers.dockerPath": "podman", or `devcontainer up --docker-path podman`).
+// Same image as ../devcontainer.json; only the user-namespace handling differs.
+// Full instructions: DEVCONTAINER.md, section "Podman".
+{
+  "name": "Foglietto (Podman)",
+  "image": "ghcr.io/paolo-santucci/foglietto-devcontainer:latest",
+
+  "runArgs": [
+    "--platform=linux/amd64",
+    // Map the host user onto the image's vscode user (uid/gid 1000), so the
+    // bind-mounted checkout is writable and new files belong to the host user.
+    "--userns=keep-id:uid=1000,gid=1000",
+    // SELinux hosts (Fedora, RHEL): let the container read the bind mounts.
+    "--security-opt=label=disable"
+  ],
+
+  "remoteUser": "vscode",
+  "containerUser": "vscode",
+  // keep-id already does the uid mapping; re-mapping on top of it would break it.
+  "updateRemoteUserUID": false,
+  "containerEnv": {
+    "HOME": "/home/vscode"
+  },
+
+  "workspaceFolder": "/workspaces/foglietto",
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/foglietto,type=bind",
+
+  "mounts": [
+    "source=foglietto-gradle-cache,target=/home/vscode/.gradle,type=volume"
+  ],
+
+  "postCreateCommand": "bash .devcontainer/bootstrap.sh --non-interactive",
+
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "fwcd.kotlin",
+        "vscjava.vscode-gradle",
+        "timonwong.shellcheck",
+        "github.vscode-github-actions",
+        "redhat.vscode-yaml"
+      ],
+      "settings": {
+        "terminal.integrated.defaultProfile.linux": "bash",
+        "java.import.gradle.java.home": "/usr/lib/jvm/java-17"
+      }
+    }
+  }
+}
