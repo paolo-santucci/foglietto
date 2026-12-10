@@ -1,0 +1,182 @@
+name: Dev Container
+
+# Purpose
+# -------
+# Build the prebuilt development image from .devcontainer/Dockerfile, prove it
+# is healthy, and publish it to GitHub Container Registry:
+#
+#   ghcr.io/<owner>/foglietto-devcontainer:latest       default branch
+#   ghcr.io/<owner>/foglietto-devcontainer:sha-<short>  every published build
+#   ghcr.io/<owner>/foglietto-devcontainer:YYYYMMDD     weekly scheduled rebuild
+#
+# Nothing is pushed unless every smoke test passes. Pull requests build and
+# test the image but never push it.
+#
+# The weekly rebuild picks up Ubuntu security updates and new gh / JDK patch
+# releases without anyone touching the Dockerfile.
+#
+# This workflow verifies the ENVIRONMENT. Verifying the code stays in
+# quality.yml (see tool/m1_gate.sh check (f) and tool/m8_gate.sh check 4).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".devcontainer/**"
+      - ".dockerignore"
+      - ".github/workflows/devcontainer.yml"
+      - "gradle/wrapper/**"
+      - "gradle/libs.versions.toml"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".devcontainer/**"
+      - ".dockerignore"
+      - ".github/workflows/devcontainer.yml"
+      - "gradle/wrapper/**"
+      - "gradle/libs.versions.toml"
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+    inputs:
+      full_check:
+        description: "Also run ./gradlew check and the structural gates inside the image."
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: devcontainer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+
+    env:
+      # Only main (push, schedule, dispatch) publishes. Scheduled events carry
+      # no repository payload, so the branch is compared directly.
+      PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+      TEST_TAG: foglietto-devcontainer:test
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # GHCR image names must be lowercase; repository owners need not be.
+      - name: Resolve image name
+        id: image
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          name="ghcr.io/${OWNER,,}/foglietto-devcontainer"
+          echo "Image: $name"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      # Third-party actions are pinned to full commit SHAs, as in quality.yml.
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
+        with:
+          images: ${{ steps.image.outputs.name }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,prefix=sha-
+            type=schedule,pattern={{date 'YYYYMMDD'}}
+          labels: |
+            org.opencontainers.image.title=foglietto-devcontainer
+            org.opencontainers.image.description=Prebuilt development environment for Foglietto (Kotlin Multiplatform + Android)
+
+      # Build once into the local Docker engine so the smoke tests run against
+      # the exact image that is pushed afterwards (the push reuses the cache).
+      - name: Build image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: .devcontainer/Dockerfile
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: ${{ env.TEST_TAG }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=devcontainer
+          cache-to: type=gha,scope=devcontainer,mode=max
+
+      - name: Report image size
+        run: |
+          docker image ls "$TEST_TAG" --format 'Image size: {{.Size}}'
+
+      # Level 1: the image alone — tools, JDKs, Android SDK, Gradle cache.
+      - name: Smoke test (image)
+        run: docker run --rm "$TEST_TAG" foglietto-smoke-test
+
+      # Level 2: the image against this checkout, the way a developer uses it:
+      # bootstrap (non-interactive), then build the debug APK and run the shared
+      # JVM tests. The checkout is handed to uid 1000 (the image's user) first —
+      # on a developer machine updateRemoteUserUID / --userns=keep-id do that.
+      - name: Smoke test (bootstrap + project build)
+        env:
+          FULL_CHECK: ${{ github.event_name == 'workflow_dispatch' && inputs.full_check }}
+        run: |
+          set -euo pipefail
+          sudo chown -R 1000:1000 "$GITHUB_WORKSPACE"
+          level=project
+          [ "$FULL_CHECK" = "true" ] && level=full
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/workspaces/foglietto" \
+            -w /workspaces/foglietto \
+            "$TEST_TAG" \
+            foglietto-bootstrap --non-interactive --smoke-level "$level"
+
+      - name: Return checkout ownership to the runner
+        if: always()
+        run: sudo chown -R "$(id -u):$(id -g)" "$GITHUB_WORKSPACE"
+
+      - name: Log in to GHCR
+        if: env.PUBLISH == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish image
+        if: env.PUBLISH == 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: .devcontainer/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=devcontainer
+
+      - name: Summary
+        if: always()
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          {
+            echo "### Dev Container image"
+            if [ "$PUBLISH" = "true" ]; then
+              echo "Published (only if every step above passed):"
+            else
+              echo "Built and tested, not published (pull request or non-default branch)."
+              echo "Tags it would get:"
+            fi
+            echo '```'
+            echo "$TAGS"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
