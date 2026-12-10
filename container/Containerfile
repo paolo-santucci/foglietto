@@ -52,7 +52,8 @@ ENV DEBIAN_FRONTEND=noninteractive \
 #              ps/pgrep, python3, shellcheck, curl, zip/unzip)
 #   JDKs:      17 and 21, headless
 #   emulator:  the libraries its binary links against (also headless), Mesa
-#              for -gpu host, scrcpy, Xwayland and wayland-info
+#              for -gpu host, scrcpy (with libdecor, so its Wayland window
+#              gets a title bar), Xwayland and wayland-info
 # ---------------------------------------------------------------------------
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
@@ -93,6 +94,8 @@ RUN apt-get update \
         libxkbfile1 \
         libxrandr2 \
         libxtst6 \
+        libdecor-0-0 \
+        libdecor-0-plugin-1-gtk \
         scrcpy \
         wayland-utils \
         xwayland \

@@ -33,7 +33,7 @@ needs macOS and Xcode (see [README.md](README.md)).
 | Base | Ubuntu 24.04, `linux/amd64` only (Google ships the Android build tools and the emulator for x86_64 Linux only) |
 | Java | JDK 17 (`JAVA_HOME`, the toolchain the build pins) and JDK 21 (`JAVA_HOME_21`, for the API 36 leg of the Robolectric matrix). Both in `/usr/lib/jvm`, where Gradle finds them |
 | Android SDK | **Not in the image.** `foglietto-bootstrap` installs cmdline-tools, platform-tools, `platforms;android-36` and `build-tools;36.0.0` into `~/Android/Sdk` once you accept the licences |
-| Emulator | The runtime libraries of the emulator, Mesa for `-gpu host`, `scrcpy`, `Xwayland`, `wayland-info`. The emulator itself and `system-images;android-30;google_apis;x86_64` (the default of `tool/run_android.sh`) are SDK packages: `foglietto-bootstrap --with-emulator` installs them |
+| Emulator | The runtime libraries of the emulator, Mesa for `-gpu host`, `scrcpy` (with `libdecor`, for a title bar on Wayland), `Xwayland`, `wayland-info`. The emulator itself and `system-images;android-30;google_apis;x86_64` (the default of `tool/run_android.sh`) are SDK packages: `foglietto-bootstrap --with-emulator` installs them |
 | Gradle | The distribution pinned by the wrapper, as a seed in `/opt/gradle-seed` that the bootstrap copies into `~/.gradle` |
 | Tools | `git`, `git-filter-repo`, `gh`, `vim`, `ripgrep` (`rg`), `shellcheck`, `jq`, `python3`, `curl`, `zip`/`unzip`, `openssh-client`, `procps`, `bash-completion` |
 | User | `dev`, uid/gid 1000, **no sudo** |
@@ -229,8 +229,25 @@ APK, starts the app and, when a Wayland display is available, mirrors the
 device in a scrcpy window. Stop the emulator with `adb emu kill`. See `bash
 tool/run_android.sh --help` for every option.
 
-- **GPU:** with a render node in `/dev/dri` the emulator uses `-gpu host`,
-  otherwise software rendering.
+- **GPU:** the emulator's host renderer creates its OpenGL context through
+  GLX, so `-gpu host` needs an X display as well as a render node in
+  `/dev/dri`. With only a Wayland socket (airtight-box `--gui wayland`), start
+  a private Xwayland first:
+
+  ```bash
+  Xwayland :1 >/tmp/xwayland.log 2>&1 &
+  DISPLAY=:1 bash tool/run_android.sh
+  ```
+
+  Without `DISPLAY` the script uses software rendering
+  (`swiftshader_indirect`): it works, slowly. `FOGLIETTO_ANDROID_GPU`
+  overrides the choice.
+- **The scrcpy window:** it mirrors the headless emulator, so it has no
+  emulator side panel; use scrcpy's shortcuts (Alt or Super with `h` home,
+  `b` back, `s` recent apps, `p` power, arrows for volume, `r` rotate). The
+  mirror is capped at 1024 pixels on its longer side
+  (`FOGLIETTO_SCRCPY_MAX_SIZE`, `0` for the device resolution). Close it with
+  its title-bar button, Alt+F4 or `pkill scrcpy`.
 - **The emulator's own window:** the Qt bundled with the emulator only has the
   X11 platform plugin. Start an X server inside the container and point the
   emulator at it:
