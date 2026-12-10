@@ -87,6 +87,13 @@ if [[ "$INTERACTIVE" == "auto" ]]; then
     if [[ -t 0 && -t 1 ]]; then INTERACTIVE=1; else INTERACTIVE=0; fi
 fi
 
+# Same environment defaults as login shells get (see profile.sh): the
+# container may have been entered without the image's ENV.
+PROFILE=/etc/profile.d/10-foglietto-devcontainer.sh
+[[ -r "$PROFILE" ]] || PROFILE="$(dirname "$(readlink -f "$0")")/profile.sh"
+# shellcheck source-path=SCRIPTDIR source=profile.sh
+[[ -r "$PROFILE" ]] && . "$PROFILE"
+
 step()  { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 info()  { printf '    %s\n' "$*"; }
 todo()  { TODOS+=("$*"); printf '    \033[33mTODO\033[0m %s\n' "$*"; }

@@ -54,6 +54,21 @@ while [[ $# -gt 0 ]]; do
 done
 
 # ---------------------------------------------------------------------------
+# Environment defaults. The image sets these with ENV, but `su -`, distrobox,
+# toolbox, SSH and similar entry points can drop them. Record which ones the
+# calling shell lacked (reported below), then load the image's defaults so the
+# rest of the checks test the installation rather than the entry point.
+# ---------------------------------------------------------------------------
+MISSING_ENV=()
+for v in JAVA_HOME JAVA_HOME_17 JAVA_HOME_21 ANDROID_HOME ANDROID_SDK_ROOT; do
+    [[ -n "${!v:-}" ]] || MISSING_ENV+=("$v")
+done
+PROFILE=/etc/profile.d/10-foglietto-devcontainer.sh
+[[ -r "$PROFILE" ]] || PROFILE="$(dirname "$(readlink -f "$0")")/profile.sh"
+# shellcheck source-path=SCRIPTDIR source=profile.sh
+[[ -r "$PROFILE" ]] && . "$PROFILE"
+
+# ---------------------------------------------------------------------------
 # Reporting
 # ---------------------------------------------------------------------------
 PASS=0
@@ -124,6 +139,14 @@ if sudo -n true >/dev/null 2>&1; then
     ok "passwordless sudo available"
 else
     warn "passwordless sudo is not available (fine with rootless setups, but apt-get will not work)"
+fi
+
+if [[ ${#MISSING_ENV[@]} -eq 0 ]]; then
+    ok "image environment variables present in this shell"
+elif [[ -r /etc/profile.d/10-foglietto-devcontainer.sh ]]; then
+    warn "this shell lacked ${MISSING_ENV[*]} (entered without the image's ENV: su -, distrobox, toolbox, exec as another user?). Defaults loaded for this run; open a login shell (bash -l) or 'source /etc/profile.d/10-foglietto-devcontainer.sh' to get them in your shell"
+else
+    bad "image environment" "this shell lacks ${MISSING_ENV[*]} and the image has no /etc/profile.d/10-foglietto-devcontainer.sh — pull a newer image"
 fi
 
 charmap=$(locale charmap 2>/dev/null || true)
@@ -306,6 +329,8 @@ section "Gradle"
 GUH="${GRADLE_USER_HOME:-$HOME/.gradle}"
 if [[ -d "$GUH" && -w "$GUH" ]]; then
     ok "GRADLE_USER_HOME is writable ($GUH)"
+elif [[ ! -e "$GUH" && -w "$(dirname "$GUH")" ]]; then
+    ok "GRADLE_USER_HOME ($GUH) does not exist yet; Gradle will create it"
 else
     bad "GRADLE_USER_HOME" "GRADLE_USER_HOME '$GUH' is missing or not writable (a volume mounted with the wrong owner?)"
 fi
@@ -318,8 +343,10 @@ fi
 
 if grep -qs 'org.gradle.java.installations.fromEnv=.*JAVA_HOME_17' "$GUH/gradle.properties"; then
     ok "Gradle toolchain detection sees JAVA_HOME_17/JAVA_HOME_21"
+elif [[ -x /usr/lib/jvm/java-17/bin/javac && -x /usr/lib/jvm/java-21/bin/javac ]]; then
+    ok "Gradle toolchains: both JDKs are in /usr/lib/jvm, which Gradle auto-detects"
 else
-    warn "$GUH/gradle.properties does not list JAVA_HOME_17/21 (toolchains fall back to auto-detection)"
+    warn "Gradle may not find the JDK 17 toolchain (no fromEnv entry in $GUH/gradle.properties, no /usr/lib/jvm/java-17)"
 fi
 
 # ---------------------------------------------------------------------------
