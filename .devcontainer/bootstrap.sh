@@ -37,6 +37,12 @@ REPO_DIR=""
 
 # Defaults that match tool/run_android.sh.
 EMULATOR_IMAGE="system-images;android-30;google_apis;x86_64"
+# Runtime libraries of the emulator binary on Ubuntu 24.04 (headless included).
+EMULATOR_APT_PACKAGES=(
+    libasound2t64 libdrm2 libegl1 libgbm1 libgl1 libnss3 libpulse0
+    libx11-xcb1 libxcomposite1 libxcursor1 libxdamage1 libxi6 libxkbfile1
+    libxrandr2 libxtst6
+)
 
 usage() {
     cat <<EOF
@@ -236,15 +242,74 @@ fi
 # ---------------------------------------------------------------------------
 step "Android emulator (optional)"
 if [[ "$WITH_EMULATOR" == 1 ]]; then
-    if yes | sdkmanager --install "emulator" "$EMULATOR_IMAGE" >/dev/null; then
-        info "installed: emulator, $EMULATOR_IMAGE"
-    else
-        error "sdkmanager could not install the emulator packages"
+    # Shared libraries the emulator binary links against even when it runs
+    # headless (-no-window). They are not in the image because most work never
+    # starts an emulator. Skipped when already present or when sudo is missing.
+    if ! dpkg -s "${EMULATOR_APT_PACKAGES[@]}" >/dev/null 2>&1; then
+        if sudo -n true >/dev/null 2>&1; then
+            info "installing the emulator's system libraries (apt)"
+            if ! { sudo apt-get update -qq \
+                    && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "${EMULATOR_APT_PACKAGES[@]}"; } >/dev/null 2>&1; then
+                error "apt-get could not install: ${EMULATOR_APT_PACKAGES[*]}"
+            fi
+        else
+            todo "install the emulator's libraries as root: apt-get install ${EMULATOR_APT_PACKAGES[*]}"
+        fi
     fi
-    if [[ -r /dev/kvm && -w /dev/kvm ]]; then
-        info "/dev/kvm is usable — run: bash tool/run_android.sh"
+
+    # The SDK belongs to the image's user (vscode, uid 1000). Another user
+    # (distrobox, toolbox, exec --user) cannot write to it: then sdkmanager runs
+    # as the owner through sudo, which avoids a chown -R of the whole SDK layer.
+    sdk_owner=$(stat -c '%U' "$ANDROID_HOME" 2>/dev/null || echo vscode)
+    sdkm=("$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager")
+    if [[ ! -w "$ANDROID_HOME" ]]; then
+        if sudo -n -u "$sdk_owner" true >/dev/null 2>&1; then
+            info "$ANDROID_HOME belongs to $sdk_owner: running sdkmanager as $sdk_owner"
+            sdkm=(sudo -n -u "$sdk_owner" -H env "JAVA_HOME=$JAVA_HOME" "ANDROID_HOME=$ANDROID_HOME" "${sdkm[@]}")
+        else
+            sdkm=()
+            todo "$ANDROID_HOME belongs to $sdk_owner and $(id -un) cannot write to it or use sudo. Install the emulator as $sdk_owner (e.g. docker/podman exec --user $sdk_owner CONTAINER foglietto-bootstrap --with-emulator), or work as $sdk_owner"
+        fi
+    fi
+
+    if [[ ${#sdkm[@]} -gt 0 ]]; then
+        # Fed through process substitution, not `yes | sdkmanager`: under
+        # pipefail the pipeline fails whenever sdkmanager exits without draining
+        # `yes` (SIGPIPE), e.g. when the licences are already accepted.
+        if sdk_out=$("${sdkm[@]}" --install "emulator" "$EMULATOR_IMAGE" < <(yes) 2>&1); then
+            info "installed: emulator, $EMULATOR_IMAGE"
+        else
+            error "sdkmanager could not install the emulator packages; its output (deprecation notices removed):"
+            # Google's notice that sdkmanager is superseded by `android sdk` is
+            # informational and says nothing about this failure.
+            printf '%s\n' "$sdk_out" | grep -v -i -E 'deprecated|Android CLI|android sdk|d\.android\.com|^\[=*' \
+                | grep -v '^[[:space:]]*$' | tail -n 15 | sed 's/^/        | /'
+        fi
+    fi
+
+    # /dev/kvm: the device must be passed in (--device=/dev/kvm) AND usable by
+    # this user. Docker creates a container-local device node owned by the
+    # host's kvm gid, which vscode is not in; making that node accessible
+    # affects only this container. Under rootless Podman the node is the host's
+    # own and cannot be changed here: --group-add=keep-groups gives access.
+    if [[ ! -e /dev/kvm ]]; then
+        todo "/dev/kvm is not in the container. Recreate it with the 'Foglietto (with Android emulator)' configuration (.devcontainer/emulator/, or emulator-podman/ for Podman), or add --device=/dev/kvm to docker/podman run. Host side: KVM enabled and /dev/kvm present (Linux only). See DEVCONTAINER.md, 'Android emulator in the container'"
     else
-        todo "/dev/kvm is not available in the container: start it with --device /dev/kvm (see DEVCONTAINER.md), or use a physical device via 'adb connect' / tool/run_android.sh --serial"
+        if [[ ! -r /dev/kvm || ! -w /dev/kvm ]] && sudo -n true >/dev/null 2>&1; then
+            sudo chmod 0666 /dev/kvm 2>/dev/null \
+                && info "made the container's /dev/kvm usable by $(id -un)"
+        fi
+        if [[ -r /dev/kvm && -w /dev/kvm ]]; then
+            if accel=$("$ANDROID_HOME/emulator/emulator" -accel-check 2>&1); then
+                info "KVM acceleration works: $(grep -m1 -i 'kvm' <<<"$accel" || echo ok)"
+                info "start the app on an emulator with: bash tool/run_android.sh"
+            else
+                error "/dev/kvm is present but 'emulator -accel-check' failed:"
+                printf '%s\n' "$accel" | tail -n 5 | sed 's/^/        | /'
+            fi
+        else
+            todo "/dev/kvm is present but $(id -un) cannot open it ($(stat -c '%U:%G %a' /dev/kvm)). Rootless Podman: add --group-add=keep-groups (needs the crun runtime) and make sure your host user is in the kvm group, or check 'ls -l /dev/kvm' on the host (many distributions make it 0666). See DEVCONTAINER.md, 'Android emulator in the container'"
+        fi
     fi
 else
     info "skipped (use --with-emulator; most work needs only ./gradlew)"

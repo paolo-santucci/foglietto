@@ -1,0 +1,56 @@
+// Foglietto dev container WITH THE ANDROID EMULATOR for ROOTLESS PODMAN (Linux
+// hosts with KVM only). Same as ../podman/devcontainer.json, plus:
+//   - --device=/dev/kvm: hardware acceleration for the emulator
+//   - --group-add=keep-groups: keeps your host groups (kvm among them) inside
+//     the container, so the mapped vscode user may open /dev/kvm. Needs the
+//     crun runtime (the default on Fedora and recent Podman releases).
+//   - the bootstrap installs the emulator and its system image (~2 GB)
+// Full instructions: DEVCONTAINER.md, section "Android emulator in the container".
+{
+  "name": "Foglietto (Podman, with Android emulator)",
+  "image": "ghcr.io/paolo-santucci/foglietto-devcontainer:latest",
+
+  "runArgs": [
+    "--platform=linux/amd64",
+    // Map the host user onto the image's vscode user (uid/gid 1000), so the
+    // bind-mounted checkout is writable and new files belong to the host user.
+    "--userns=keep-id:uid=1000,gid=1000",
+    // SELinux hosts (Fedora, RHEL): let the container read the bind mounts.
+    "--security-opt=label=disable",
+    "--device=/dev/kvm",
+    "--group-add=keep-groups"
+  ],
+
+  "remoteUser": "vscode",
+  "containerUser": "vscode",
+  // keep-id already does the uid mapping; re-mapping on top of it would break it.
+  "updateRemoteUserUID": false,
+  "containerEnv": {
+    "HOME": "/home/vscode"
+  },
+
+  "workspaceFolder": "/workspaces/foglietto",
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/foglietto,type=bind",
+
+  "mounts": [
+    "source=foglietto-gradle-cache,target=/home/vscode/.gradle,type=volume"
+  ],
+
+  "postCreateCommand": "bash .devcontainer/bootstrap.sh --non-interactive --with-emulator",
+
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "fwcd.kotlin",
+        "vscjava.vscode-gradle",
+        "timonwong.shellcheck",
+        "github.vscode-github-actions",
+        "redhat.vscode-yaml"
+      ],
+      "settings": {
+        "terminal.integrated.defaultProfile.linux": "bash",
+        "java.import.gradle.java.home": "/usr/lib/jvm/java-17"
+      }
+    }
+  }
+}

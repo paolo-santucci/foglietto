@@ -67,6 +67,8 @@ are accepted during the image build.
   devcontainer.json          default: prebuilt image, Docker / Codespaces
   podman/devcontainer.json   prebuilt image, rootless Podman
   local/devcontainer.json    builds the Dockerfile locally instead of pulling
+  emulator/devcontainer.json         Docker + /dev/kvm + emulator installed
+  emulator-podman/devcontainer.json  rootless Podman + /dev/kvm + emulator installed
   bootstrap.sh               per-user set-up  → foglietto-bootstrap
   smoke-test.sh              health checks    → foglietto-smoke-test
 .dockerignore                keeps the build context down to what the image needs
@@ -388,11 +390,99 @@ The container has no display. Pick one:
 - **Emulator on the host:** build in the container, then install from the
   host. The checkout is bind-mounted, so the APK is already on your machine:
   `adb install -r androidApp/build/outputs/apk/debug/androidApp-debug.apk`.
-- **Emulator in the container** (Linux hosts with KVM only): run
-  `foglietto-bootstrap --with-emulator`, start the container with
-  `--device /dev/kvm` (add it to `runArgs` in a local copy of
-  `devcontainer.json`), then run `bash tool/run_android.sh`. The emulator runs
-  headless.
+- **Emulator in the container** (Linux hosts with KVM only): see the next
+  section.
+
+### Android emulator in the container
+
+The emulator needs hardware virtualisation, which the container gets from the
+host's `/dev/kvm`. It works on **Linux hosts only**. Docker Desktop and
+`podman machine` on macOS or Windows run containers in a VM that has no
+`/dev/kvm` to pass on, so there use a physical device or an emulator on the
+host instead (see above).
+
+`--device=/dev/kvm` is an option of `docker run`/`podman run`. It is not in the
+default configurations, because a container that asks for a missing device does
+not start. Two ready-made configurations add it:
+
+| Configuration | Use with |
+| --- | --- |
+| `.devcontainer/emulator/devcontainer.json`: **Foglietto (with Android emulator)** | Docker |
+| `.devcontainer/emulator-podman/devcontainer.json`: **Foglietto (Podman, with Android emulator)** | Rootless Podman |
+
+Both are the normal configuration plus `--device=/dev/kvm`. Their
+`postCreateCommand` runs `foglietto-bootstrap --with-emulator`, which:
+
+- installs the emulator's system libraries (`apt`);
+- installs the `emulator` and `system-images;android-30;google_apis;x86_64`
+  packages, about 2 GB;
+- makes `/dev/kvm` usable by `vscode`;
+- checks the result with `emulator -accel-check`.
+
+**1. Check the host first:**
+
+```bash
+ls -l /dev/kvm      # must exist; note the mode and the group
+groups              # with mode 0660, your user should be in that group (usually kvm)
+```
+
+If `/dev/kvm` is missing, enable virtualisation (VT-x/AMD-V) in the firmware
+and load the module (`sudo modprobe kvm_intel` or `kvm_amd`). If your user is
+not in the group:
+
+```bash
+sudo usermod -aG kvm "$USER"    # then log out and in again
+```
+
+**2. Start the container with the device.**
+
+- **VS Code:** **Dev Containers: Reopen in Container** (or **Rebuild
+  Container**), then pick one of the two configurations above.
+- **Dev Containers CLI:**
+
+  ```bash
+  devcontainer up --workspace-folder . --config .devcontainer/emulator/devcontainer.json
+  # Podman:
+  devcontainer up --docker-path podman --workspace-folder . \
+    --config .devcontainer/emulator-podman/devcontainer.json
+  ```
+
+- **`docker run`:** add `--device /dev/kvm` to the command in
+  [Plain `docker run`](#plain-docker-run).
+- **`podman run`:** add `--device /dev/kvm --group-add keep-groups` to the
+  command in [Plain `podman run`](#plain-podman-run).
+
+A container that already exists cannot gain a device. Recreate it (VS Code:
+**Rebuild Container**).
+
+**3. Install and run.** The emulator configurations already do the first
+step:
+
+```bash
+foglietto-bootstrap --with-emulator   # emulator + system image + KVM check
+bash tool/run_android.sh              # creates the AVD, boots it headless, installs and starts the app
+```
+
+How `/dev/kvm` access works in the container:
+
+- **Docker** creates a private device node for the container, owned by the
+  host's `kvm` group, which `vscode` is not in. The bootstrap makes that node
+  accessible with `sudo chmod`. This changes only the container's copy of the
+  device, not the host's.
+- **Rootless Podman** passes the host's own node, so it cannot be changed from
+  inside. `--group-add keep-groups` keeps your host groups (`kvm` included) in
+  the container. This needs the **crun** runtime, the default on Fedora and in
+  recent Podman releases. Check with `podman info --format
+  '{{.Host.OCIRuntime.Name}}'`. With `runc` the option has no effect. On many
+  distributions, Fedora among them, `/dev/kvm` is mode 0666, so plain
+  `--userns=keep-id` is already enough.
+
+Optional: if the host has a GPU render node, also pass `--device /dev/dri`.
+`tool/run_android.sh` then uses `-gpu host`, which boots faster than software
+rendering.
+
+The emulator runs headless. `tool/run_android.sh` can mirror it with scrcpy
+when a display is available; see `bash tool/run_android.sh --help`.
 
 ## How the image is built and published
 
@@ -469,4 +559,8 @@ default in the Dockerfile. A mismatch then fails the build.
 | `exec format error` or very slow builds on Apple silicon | The image is amd64-only; keep `--platform=linux/amd64` and enable Rosetta (Docker Desktop: *Use Rosetta for x86_64/amd64 emulation*) |
 | Robolectric warns that only API 26 ran | Expected on JDK 17; see [the JDK 21 section](#running-the-full-robolectric-matrix-jdk-21) |
 | `JAVA_HOME '<unset>'`, `ANDROID_HOME '<unset>'`, `sdkmanager not on PATH` | The shell was started without the image's `ENV` (distrobox, toolbox, `su -`, exec as another user). Use a login shell (`bash -l`) or `. /etc/profile.d/10-foglietto-devcontainer.sh`; see [Other ways of entering the container](#other-ways-of-entering-the-container). Images published before this fix do not have that file, so pull the latest image |
+| `/dev/kvm is not in the container` | The container was started without `--device /dev/kvm`. Use an emulator configuration and recreate the container; see [Android emulator in the container](#android-emulator-in-the-container) |
+| `/dev/kvm is present but vscode cannot open it` (Podman) | Add `--group-add keep-groups` (crun runtime) and put your host user in the `kvm` group |
+| `sdkmanager could not install the emulator packages` | The lines under the error are `sdkmanager`'s own message. If you are not `vscode`, the SDK is read-only for you: the bootstrap then runs `sdkmanager` as `vscode` through `sudo`, or says what to do when there is no `sudo` |
+| `WARNING: The SDK Manager CLI tool (sdkmanager) is deprecated` | Informational: Google is introducing the `android sdk` command. `sdkmanager` still works, and the warning is not an error |
 | `postCreateCommand failed` when VS Code opens the container | The smoke test found a problem; the log shows which check failed and how to fix it. The container stays usable. Run `foglietto-smoke-test` again after fixing |
