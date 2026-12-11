@@ -1,39 +1,36 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
 # container/Containerfile — the Foglietto development image.
 #
 # Published by .github/workflows/container.yml as
 #   ghcr.io/paolo-santucci/foglietto
-# and documented in CONTAINER.md.
+# and documented in CONTAINER.md. Rules: container/common/RULES.md.
 #
 # Everything that may be redistributed is installed here:
+#   - the common developer tools (vim, gh, git, git-filter-repo, ripgrep,
+#     just, shellcheck, python3, ...) from container/common/install
 #   - JDK 17 (default JAVA_HOME, the Gradle toolchain the build pins) and
 #     JDK 21 (runs the API 36 leg of the Robolectric matrix)
-#   - the Android emulator's runtime libraries, Mesa (GPU rendering through
-#     /dev/dri), scrcpy (mirrors a headless emulator into a Wayland window)
-#     and Xwayland
 #   - the Gradle distribution the wrapper pins, as a seed copied into the
 #     user's ~/.gradle by foglietto-bootstrap
-#   - git, git-filter-repo, gh, vim, ripgrep, shellcheck, python3 and the
-#     tools the structural gates (tool/*.sh) use
 #   - a non-root user `dev` (uid/gid 1000), without sudo
 #
-# NOT here: the Android SDK. Its licence forbids redistribution and each user
-# must accept it, so foglietto-bootstrap installs it into ~/Android/Sdk, in
-# the user's home. The bootstrap also sets up the other per-user state: git
-# identity, GitHub login, local.properties and the Gradle caches.
+# NOT here, installed by foglietto-bootstrap instead: the Android SDK (its
+# licence forbids redistribution, each user accepts it) and the per-user
+# state (git identity, GitHub login, local.properties, Gradle caches).
 #
-# Build context is the REPOSITORY ROOT (the Gradle wrapper is copied in):
+# The Android emulator does not run in this image: it runs, with the GPU, in
+# the android-dev-support distrobox (CONTAINER.md, "Android emulator").
+#
+# Build context is the REPOSITORY ROOT, with the container/common submodule
+# checked out; .dockerignore lets only what the image needs through:
+#   git submodule update --init
 #   podman build -f container/Containerfile -t foglietto .
-#   docker build -f container/Containerfile -t foglietto .
 #
-# linux/amd64 only: Google publishes the Android build tools (aapt2, the
-# emulator) for x86_64 Linux only.
+# linux/amd64 only: Google publishes the Android build tools (aapt2) for
+# x86_64 Linux only.
 
 FROM docker.io/library/ubuntu:24.04
-
-ARG USERNAME=dev
-ARG USER_UID=1000
-ARG USER_GID=1000
-
 
 LABEL org.opencontainers.image.title="foglietto" \
       org.opencontainers.image.description="Development environment for Foglietto (Kotlin Multiplatform + Android)" \
@@ -46,82 +43,14 @@ ENV DEBIAN_FRONTEND=noninteractive \
     TZ=Etc/UTC
 
 # ---------------------------------------------------------------------------
-# System packages.
-#   tools:     the required git, git-filter-repo, vim, ripgrep (gh below), plus
-#              what the build, the gates and run_android.sh use (procps for
-#              ps/pgrep, python3, shellcheck, curl, zip/unzip)
-#   JDKs:      17 and 21, headless
-#   emulator:  the libraries its binary links against (also headless), Mesa
-#              for -gpu host, scrcpy, Xwayland and wayland-info
+# System packages: the common set plus JDK 17 and 21 (headless), then the
+# user and the Gradle seed directory.
 # ---------------------------------------------------------------------------
-RUN apt-get update \
- && apt-get install -y --no-install-recommends \
-        bash-completion \
-        ca-certificates \
-        curl \
-        file \
-        git \
-        git-filter-repo \
-        gnupg \
-        jq \
-        less \
+COPY container/common/install/ /usr/local/lib/common-container/install/
+RUN /usr/local/lib/common-container/install/base-ubuntu.sh \
         openjdk-17-jdk-headless \
         openjdk-21-jdk-headless \
-        openssh-client \
-        procps \
-        python3 \
-        ripgrep \
-        shellcheck \
-        unzip \
-        vim \
-        xz-utils \
-        zip \
-        libasound2t64 \
-        libdrm2 \
-        libegl-mesa0 \
-        libegl1 \
-        libgbm1 \
-        libgl1 \
-        libgl1-mesa-dri \
-        libnss3 \
-        libpulse0 \
-        libx11-xcb1 \
-        libxcomposite1 \
-        libxcursor1 \
-        libxdamage1 \
-        libxi6 \
-        libxkbfile1 \
-        libxrandr2 \
-        libxtst6 \
-        scrcpy \
-        wayland-utils \
-        xwayland \
- && rm -rf /var/lib/apt/lists/*
-
-# ---------------------------------------------------------------------------
-# GitHub CLI from GitHub's own apt repository (Ubuntu's package lags behind).
-# ---------------------------------------------------------------------------
-RUN install -d -m 0755 /etc/apt/keyrings \
- && curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
-        -o /etc/apt/keyrings/githubcli-archive-keyring.gpg \
- && chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg \
- && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" \
-        > /etc/apt/sources.list.d/github-cli.list \
- && apt-get update \
- && apt-get install -y --no-install-recommends gh \
- && rm -rf /var/lib/apt/lists/*
-
-# ---------------------------------------------------------------------------
-# Non-root user. ubuntu:24.04 ships a user `ubuntu` on uid 1000; it is removed
-# so `dev` can take uid/gid 1000 (what `podman --userns=keep-id` and
-# airtight-box expect). No sudo: root work goes through `podman exec --user
-# root` or `airtight-box --root-run`, never through the development user.
-# The Gradle seed and /workspace are created for `dev` here.
-# ---------------------------------------------------------------------------
-RUN if id -u ubuntu >/dev/null 2>&1; then userdel --remove ubuntu; fi \
- && groupadd --gid "${USER_GID}" "${USERNAME}" \
- && useradd --uid "${USER_UID}" --gid "${USER_GID}" --create-home --shell /bin/bash "${USERNAME}" \
- && install -d -o "${USER_UID}" -g "${USER_GID}" -m 0755 /opt/gradle-seed /workspace
+ && /usr/local/lib/common-container/install/user.sh --dir /opt/gradle-seed
 
 # ---------------------------------------------------------------------------
 # Java. JDK 17 is the default. JDK 21 sits next to it: run Gradle with
@@ -142,37 +71,32 @@ ENV JAVA_HOME=/usr/lib/jvm/java-17 \
     JAVA_HOME_17=/usr/lib/jvm/java-17 \
     JAVA_HOME_21=/usr/lib/jvm/java-21
 
-# ---------------------------------------------------------------------------
-# The same environment for shells that do not inherit the ENV above (su -,
-# sudo -i, SSH, terminal integrations): login shells read /etc/profile.d,
-# interactive non-login bash shells read /etc/bash.bashrc.
-# ---------------------------------------------------------------------------
-COPY container/profile.sh /etc/profile.d/10-foglietto.sh
-RUN chmod 0644 /etc/profile.d/10-foglietto.sh \
- && printf '\n# Foglietto development defaults (see /etc/profile.d/10-foglietto.sh)\n. /etc/profile.d/10-foglietto.sh\n' \
-        >> /etc/bash.bashrc
+COPY container/profile.sh /tmp/profile.sh
+RUN /usr/local/lib/common-container/install/profile.sh foglietto /tmp/profile.sh \
+ && rm /tmp/profile.sh
 
-USER ${USERNAME}
+USER dev
 
 # ---------------------------------------------------------------------------
-# Gradle: pre-download the exact distribution gradle-wrapper.properties pins
-# into a seed. foglietto-bootstrap copies it into the user's ~/.gradle, which
-# stays in the user's home (persistent with airtight-box or a volume), so the
-# first ./gradlew does not fetch ~200 MB. Project dependencies change too
-# often to bake in; the bootstrap warms them per checkout.
+# Seed: the exact Gradle distribution gradle-wrapper.properties pins.
+# foglietto-bootstrap copies it into the user's ~/.gradle, so the first
+# ./gradlew does not fetch ~200 MB. Project dependencies change too often to
+# bake in; the bootstrap warms them per checkout.
 # ---------------------------------------------------------------------------
-COPY --chown=${USER_UID}:${USER_GID} gradlew /tmp/gradle-warmup/gradlew
-COPY --chown=${USER_UID}:${USER_GID} gradle/wrapper /tmp/gradle-warmup/gradle/wrapper
-RUN cd /tmp/gradle-warmup \
- && touch settings.gradle.kts \
- && GRADLE_USER_HOME=/opt/gradle-seed ./gradlew --no-daemon --version \
- && cd / \
- && rm -rf /tmp/gradle-warmup \
- && find /opt/gradle-seed -mindepth 1 -maxdepth 1 ! -name wrapper -exec rm -rf {} +
+COPY --chown=1000:1000 container/common/stacks/gradle/seed.sh /tmp/gradle-seed.sh
+COPY --chown=1000:1000 gradlew /tmp/gradle-warmup/gradlew
+COPY --chown=1000:1000 gradle/wrapper /tmp/gradle-warmup/gradle/wrapper
+RUN /tmp/gradle-seed.sh /tmp/gradle-warmup \
+ && rm -rf /tmp/gradle-warmup /tmp/gradle-seed.sh
 
-# Helper scripts last: editing them does not rebuild the layers above.
+# ---------------------------------------------------------------------------
+# The common library and the project's scripts, last: editing them never
+# rebuilds the layers above.
 #   foglietto-bootstrap    per-user, per-checkout set-up
 #   foglietto-smoke-test   environment health checks
+# ---------------------------------------------------------------------------
+COPY container/common/lib/ /usr/local/lib/common-container/lib/
+COPY container/common/stacks/ /usr/local/lib/common-container/stacks/
 COPY container/bootstrap.sh  /usr/local/bin/foglietto-bootstrap
 COPY container/smoke-test.sh /usr/local/bin/foglietto-smoke-test
 

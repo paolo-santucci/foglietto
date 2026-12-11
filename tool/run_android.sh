@@ -179,12 +179,19 @@ for render_candidate in /dev/dri/renderD*; do
     GPU_RENDER_NODE="$render_candidate"
     break
 done
+# -gpu host also needs an X display: emulator 37 creates its host OpenGL
+# context through GLX ("GlxEngine ... Failed to open display" otherwise), even
+# with -no-window.  A container that only has a Wayland socket therefore falls
+# back to software rendering unless DISPLAY points at an X server (Xwayland).
 if [[ -n "${FOGLIETTO_ANDROID_GPU:-}" ]]; then
     GPU_MODE="$FOGLIETTO_ANDROID_GPU"
     GPU_REASON="FOGLIETTO_ANDROID_GPU=$FOGLIETTO_ANDROID_GPU"
-elif [[ -n "$GPU_RENDER_NODE" ]]; then
+elif [[ -n "$GPU_RENDER_NODE" && -n "${DISPLAY:-}" ]]; then
     GPU_MODE="host"
-    GPU_REASON="render node $GPU_RENDER_NODE present, so the host GPU is used"
+    GPU_REASON="render node $GPU_RENDER_NODE present and DISPLAY=$DISPLAY, so the host GPU is used"
+elif [[ -n "$GPU_RENDER_NODE" ]]; then
+    GPU_MODE="swiftshader_indirect"
+    GPU_REASON="render node $GPU_RENDER_NODE present, but -gpu host needs an X display (GLX) and DISPLAY is unset, so software rendering is used; start Xwayland and set DISPLAY to use the GPU"
 else
     GPU_MODE="swiftshader_indirect"
     GPU_REASON="no /dev/dri/renderD* render node, so software rendering is used"
@@ -285,7 +292,10 @@ Timing / exit
 Environment
   FOGLIETTO_ANDROID_GPU   emulator -gpu mode; overrides the automatic choice
                           (default: host when a /dev/dri/renderD* render node
-                          exists, else swiftshader_indirect)
+                          exists and DISPLAY is set - the emulator's host GL
+                          goes through GLX - else swiftshader_indirect)
+  FOGLIETTO_SCRCPY_MAX_SIZE  longer side of the scrcpy mirror in pixels
+                          (default 1024; 0 keeps the device resolution)
   ANDROID_HOME / ANDROID_SDK_ROOT   SDK location; fallbacks are
                           $HOME/Android/Sdk, /opt/android-sdk, /usr/lib/android-sdk
   ANDROID_AVD_HOME        where <name>.avd / <name>.ini live; exported for both
@@ -875,7 +885,12 @@ launch_scrcpy_window() {
     fi
 
     SCRCPY_LOG="$LOG_DIR/scrcpy.log"
-    scrcpy_args=( --serial "$SERIAL" --window-title "$SCRCPY_TITLE" --stay-awake )
+    # --max-size caps the longer side of the mirrored video: the window then
+    # fits a laptop screen (the device is 1080x1920) and encoding costs less,
+    # which matters with software rendering.  FOGLIETTO_SCRCPY_MAX_SIZE=0
+    # keeps the device resolution.
+    scrcpy_args=( --serial "$SERIAL" --window-title "$SCRCPY_TITLE" --stay-awake
+                  --max-size "${FOGLIETTO_SCRCPY_MAX_SIZE:-1024}" )
 
     # Deterministic placement: with several monitors the compositor is free to
     # put the window anywhere, which is indistinguishable from "the emulator is

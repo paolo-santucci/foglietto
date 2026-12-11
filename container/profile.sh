@@ -1,4 +1,5 @@
 # shellcheck shell=sh
+# SPDX-License-Identifier: GPL-3.0-only
 # container/profile.sh — installed as /etc/profile.d/10-foglietto.sh and
 # sourced from /etc/bash.bashrc.
 #
@@ -25,7 +26,7 @@ export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
 
 case ":${PATH}:" in
     *":${ANDROID_HOME}/platform-tools:"*) ;;
-    *) PATH="${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tools:${ANDROID_HOME}/emulator:${PATH}" ;;
+    *) PATH="${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tools:${PATH}" ;;
 esac
 export PATH
 
