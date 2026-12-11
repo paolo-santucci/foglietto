@@ -76,10 +76,11 @@ cd ~/foglietto
 ./gradlew :androidApp:assembleDebug
 ```
 
-- **Home:** `/home/foglietto` inside the container, `~/airtight-home/foglietto`
-  on the host. With `--home-mode shared` you can open the checkout from the
-  host as your own files, and the `android-dev-support` box can install the
-  APKs you build. The image's `dev` account becomes `hal9000`.
+- **Home:** `/home/foglietto` inside the container,
+  `~/airtight-home/foglietto` on the host. With `--home-mode shared` you can
+  open the checkout from the host as your own files, and the
+  `android-dev-support` box can install the APKs you build. The image's `dev`
+  account is renamed after the box (`foglietto`), like its home.
 - **No GUI, GPU or KVM needed:** the emulator runs in the
   [android-dev-support](#android-emulator) distrobox. `--kvm` is only for
   running a headless emulator inside the box (instrumented tests by an agent).
