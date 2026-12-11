@@ -147,10 +147,21 @@ jobs:
       - name: Smoke test (image)
         run: docker run --rm "$TEST_TAG" foglietto-smoke-test
 
+      # The headless emulator needs /dev/kvm, as airtight-box --kvm gives it.
+      - name: Enable KVM for the test containers
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
       # Level 2: the image against this checkout, the way a developer uses it:
-      # bootstrap (non-interactive; installs the Android SDK), then build the
-      # debug APK and run the shared JVM tests. The checkout is handed to uid 1000 (the image's user) first;
-      # on a developer machine --userns=keep-id or airtight-box does that.
+      # bootstrap (non-interactive; installs the Android SDK and, with KVM,
+      # the headless emulator), then build the debug APK and run the shared
+      # JVM tests. The checkout is handed to uid 1000 (the image's user)
+      # first; on a developer machine --userns=keep-id or airtight-box does
+      # that. The home is a volume, kept for the emulator step.
       - name: Smoke test (bootstrap + project build)
         env:
           FULL_CHECK: ${{ github.event_name == 'workflow_dispatch' && inputs.full_check }}
@@ -159,12 +170,39 @@ jobs:
           sudo chown -R 1000:1000 "$GITHUB_WORKSPACE"
           level=project
           [ "$FULL_CHECK" = "true" ] && level=full
-          docker run --rm \
+          docker run --rm --device /dev/kvm \
             -v "$GITHUB_WORKSPACE:/workspace" \
+            -v foglietto-home:/home/dev \
             -w /workspace \
             "$TEST_TAG" \
             foglietto-bootstrap --non-interactive --accept-android-licenses \
               --smoke-level "$level"
+
+      # The headless emulator, as agents use it: one real boot, the smoke
+      # test's emulator checks against it, a screenshot, a clean stop.
+      # Weekly runs catch a broken emulator or system image release.
+      - name: Smoke test (headless emulator)
+        run: |
+          set -euo pipefail
+          docker run --rm --device /dev/kvm \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            -v foglietto-home:/home/dev \
+            -w /workspace \
+            "$TEST_TAG" \
+            bash -lc 'set -eu
+              android-headless start
+              foglietto-smoke-test --emulator
+              android-headless screenshot /workspace/emulator-screenshot.png
+              android-headless stop' \
+            || { sudo cat /var/lib/docker/volumes/foglietto-home/_data/.local/state/android-headless/emulator.log || true; exit 1; }
+
+      - name: Keep the emulator screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: headless-emulator-screenshot
+          path: emulator-screenshot.png
+          if-no-files-found: ignore
 
       - name: Return checkout ownership to the runner
         if: always()

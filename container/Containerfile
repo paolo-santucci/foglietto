@@ -14,13 +14,17 @@
 #   - the Gradle distribution the wrapper pins, as a seed copied into the
 #     user's ~/.gradle by foglietto-bootstrap
 #   - a non-root user `dev` (uid/gid 1000), without sudo
+#   - the system libraries of the headless Android emulator and the
+#     `android-headless` command (container/common/stacks/android-emulator)
 #
-# NOT here, installed by foglietto-bootstrap instead: the Android SDK (its
-# licence forbids redistribution, each user accepts it) and the per-user
-# state (git identity, GitHub login, local.properties, Gradle caches).
+# NOT here, installed by foglietto-bootstrap instead: the Android SDK, the
+# emulator and its system image (their licence forbids redistribution, each
+# user accepts it) and the per-user state (git identity, GitHub login,
+# local.properties, Gradle caches).
 #
-# The Android emulator does not run in this image: it runs, with the GPU, in
-# the android-dev-support distrobox (CONTAINER.md, "Android emulator").
+# Two emulators (CONTAINER.md, "Android emulator"): agents run the headless
+# one inside this container, created with /dev/kvm; you run the windowed
+# one, with the GPU, in the android-dev-support distrobox.
 #
 # Build context is the REPOSITORY ROOT, with the container/common submodule
 # checked out; .dockerignore lets only what the image needs through:
@@ -43,14 +47,18 @@ ENV DEBIAN_FRONTEND=noninteractive \
     TZ=Etc/UTC
 
 # ---------------------------------------------------------------------------
-# System packages: the common set plus JDK 17 and 21 (headless), then the
-# user and the Gradle seed directory.
+# System packages: the common set plus JDK 17 and 21 (headless), the
+# libraries the headless emulator loads, then the user and the Gradle seed
+# directory. android-headless points into the common library, copied last.
 # ---------------------------------------------------------------------------
 COPY container/common/install/ /usr/local/lib/common-container/install/
 RUN /usr/local/lib/common-container/install/base-ubuntu.sh \
         openjdk-17-jdk-headless \
         openjdk-21-jdk-headless \
- && /usr/local/lib/common-container/install/user.sh --dir /opt/gradle-seed
+ && /usr/local/lib/common-container/install/android-emulator-runtime.sh \
+ && /usr/local/lib/common-container/install/user.sh --dir /opt/gradle-seed \
+ && ln -s /usr/local/lib/common-container/stacks/android-emulator/android-headless.sh \
+        /usr/local/bin/android-headless
 
 # ---------------------------------------------------------------------------
 # Java. JDK 17 is the default. JDK 21 sits next to it: run Gradle with

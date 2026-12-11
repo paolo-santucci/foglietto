@@ -70,8 +70,9 @@ foglietto-bootstrap
 ```
 
 How to use it with Podman or airtight-box, the bootstrap script, the smoke
-tests and the Android emulator (in the `android-dev-support` distrobox) are
-described in **[CONTAINER.md](CONTAINER.md)**.
+tests and the Android emulators (headless in the container for agents,
+windowed in the `android-dev-support` distrobox) are described in
+**[CONTAINER.md](CONTAINER.md)**.
 
 ### Shared code on Linux or macOS
 

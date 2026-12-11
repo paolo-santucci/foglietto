@@ -8,8 +8,11 @@
 # container/common/lib/smoke.sh; this file adds Foglietto's:
 #
 #   image (default)  JDK 17 and 21, the tools the structural gates use, the
-#                    Android SDK if installed (a warning if not), the Gradle
+#                    Android SDK if installed (a warning if not), the
+#                    headless emulator when /dev/kvm is there, the Gradle
 #                    seed. No network, no checkout.
+#   --emulator       also boots the headless emulator, takes a screenshot
+#                    and stops it (a few minutes; needs /dev/kvm)
 #   --project        also local.properties, the Gradle wrapper and its JDK
 #                    toolchains, and a build: :shared:jvmTest and the debug
 #                    APK (the first run downloads dependencies)
@@ -30,10 +33,16 @@ cc_is_checkout() { [[ -n "$1" && -x "$1/gradlew" && -f "$1/settings.gradle.kts" 
 . "$CC_ROOT/lib/smoke.sh"
 # shellcheck source=stacks/android-sdk/smoke.sh
 . "$CC_ROOT/stacks/android-sdk/smoke.sh"
+# shellcheck source=stacks/android-emulator/smoke.sh
+. "$CC_ROOT/stacks/android-emulator/smoke.sh"
 # shellcheck source=stacks/gradle/smoke.sh
 . "$CC_ROOT/stacks/gradle/smoke.sh"
 
 CC_ANDROID_PACKAGES=("platform-tools" "platforms;android-36" "build-tools;36.0.0")
+# Keep in step with container/bootstrap.sh.
+CC_ANDROID_EMULATOR_API=30
+CC_ANDROID_EMULATOR_DEVICE=pixel_2
+CC_ANDROID_EMULATOR_AVD=foglietto_api30
 ANDROID_BUILD_TOOLS="36.0.0"
 ANDROID_PLATFORM="android-36"
 
@@ -89,6 +98,7 @@ cc_smoke_image() {
     cc_check "shellcheck lints a script" shellcheck_works
     foglietto_java_smoke
     cc_android_sdk_smoke
+    cc_android_emulator_smoke
     bt="$sdk/build-tools/$ANDROID_BUILD_TOOLS"
     if [[ -x "$bt/d8" ]]; then
         cc_check "d8 runs (build-tools $ANDROID_BUILD_TOOLS)" "$bt/d8" --version
