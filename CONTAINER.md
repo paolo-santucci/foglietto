@@ -10,10 +10,11 @@ the image.
 
 The image is published as **`ghcr.io/paolo-santucci/foglietto`**, built from
 [`container/Containerfile`](container/Containerfile) following the
-[common container rules](container/common/RULES.md). The Android emulator runs
-outside it, in the `android-dev-support` distrobox
-([Android emulator](#android-emulator)). The iOS app still needs macOS and
-Xcode (see [README.md](README.md)).
+[common container rules](container/common/RULES.md). There are two Android
+emulators ([Android emulator](#android-emulator)): agents run a headless one
+inside the container, created with `/dev/kvm`; you run the windowed one, with
+the GPU, in the `android-dev-support` distrobox. The iOS app still needs
+macOS and Xcode (see [README.md](README.md)).
 
 - [What is in the image](#what-is-in-the-image)
 - [Get the image](#get-the-image)
@@ -68,10 +69,10 @@ agents work on Foglietto.
 
 ```bash
 airtight-box foglietto --image ghcr.io/paolo-santucci/foglietto:latest \
-    --home-mode shared --gui none --pids 4096 --memory 8g
+    --home-mode shared --gui none --kvm --pids 4096 --memory 16g
 
 airtight-box --enter foglietto
-foglietto-bootstrap --clone          # clone into ~/foglietto, install the SDK, set up
+foglietto-bootstrap --clone          # clone into ~/foglietto, install the SDK and the emulator
 cd ~/foglietto
 ./gradlew :androidApp:assembleDebug
 ```
@@ -81,11 +82,15 @@ cd ~/foglietto
   open the checkout from the host as your own files, and the
   `android-dev-support` box can install the APKs you build. The image's `dev`
   account is renamed after the box (`foglietto`), like its home.
-- **No GUI, GPU or KVM needed:** the emulator runs in the
-  [android-dev-support](#android-emulator) distrobox. `--kvm` is only for
-  running a headless emulator inside the box (instrumented tests by an agent).
-- **Resources:** Gradle and the JVM need more than the airtight-box defaults;
-  `--pids` also counts threads.
+- **KVM, no GUI or GPU:** `--kvm` lets agents run the
+  [headless emulator](#android-emulator) inside the box. It runs the box in
+  the `podman_isolated.process` SELinux domain (install its policy once, see
+  airtight-box's README) and adds kernel surface: leave it out if agents
+  never need to run the app; the bootstrap then skips the emulator. The
+  windowed emulator runs in the android-dev-support distrobox.
+- **Resources:** Gradle, the JVM and the emulator need more than the
+  airtight-box defaults; `--pids` also counts threads. Without `--kvm`,
+  `--memory 8g` is enough.
 - **Root:** there is no sudo. Run administrative commands from the host with
   `airtight-box --root-run foglietto COMMAND` (create the box with
   `--packages` if you need `apt-get`).
@@ -116,6 +121,9 @@ foglietto-bootstrap
 | `-v "$PWD":/workspace:Z` | The checkout. `:Z` gives it a private SELinux label for this container, so SELinux stays on (do not use `--security-opt label=disable`). Use `:Z` only on your own project directories |
 | `-v foglietto-home:/home/dev` | A named volume for the home: the Android SDK, git configuration, GitHub login and Gradle caches survive a new container |
 | `--memory`, `--pids-limit` | Room for Gradle; the pids limit counts threads |
+
+Add `--device /dev/kvm` (and `--memory 16g`) for the
+[headless emulator](#android-emulator).
 
 For a one-off shell instead of a long-running container:
 
@@ -155,6 +163,7 @@ any time.
 | Checkout | Finds the checkout (current directory, `/workspace`, `~/foglietto`) or clones it with `--clone[=DIR]` |
 | safe.directory | Marks the checkout safe only if git refuses it (owned by another uid) |
 | Android SDK | Downloads the command-line tools into `~/Android/Sdk`, shows you the licences (`sdkmanager --licenses`), then installs platform-tools, `platforms;android-36` and `build-tools;36.0.0`. Without a terminal it needs `--accept-android-licenses` |
+| Headless emulator | Only with a usable `/dev/kvm`: installs the emulator and `system-images;android-30;google_apis;x86_64` into the same SDK (same licence), then creates the AVD `foglietto_api30` on the `pixel_2` profile, the one `tool/run_android.sh` uses. Without `/dev/kvm` it downloads nothing and leaves a TODO |
 | `local.properties` | Writes `sdk.dir=$ANDROID_HOME`; leaves a host file pointing elsewhere alone and tells you |
 | Gradle | Copies the seeded distribution into `~/.gradle`, then resolves the plugins and dependencies of the checkout |
 | Smoke test | Runs `foglietto-smoke-test` at the level you choose |
@@ -172,6 +181,9 @@ foglietto-bootstrap [options]
                        accept the Android SDK licences without showing them
                        (only once you have read and agree to them)
   --skip-android-sdk   do not install or update the Android SDK
+  --skip-android-emulator
+                       do not install the headless Android emulator, its
+                       system image or its virtual device
   --skip-gradle        do not warm the Gradle dependency cache
 ```
 
@@ -185,23 +197,64 @@ check and reports all problems at once; warnings do not fail the run.
 
 | Level | Checks |
 | --- | --- |
-| *(default)* image | Non-root user, writable home, image environment, UTF-8 locale. `git`, `gh`, `git-filter-repo`, `vim`, `rg`, `just`, `shellcheck`, each one exercised (commit, history rewrite, search, headless edit, a recipe, lint); `python3`, `pgrep`, `setsid`, `curl`, `zip`/`unzip`, `jq` found. JDK 17 and 21 compile and run a class, `JAVA_HOME` is 17. The Android SDK in `~/Android/Sdk`, if installed (a warning if not): accepted licence, packages, `adb`, `aapt2`, `d8`, `android.jar`. Gradle seed present and copied to `~/.gradle`. Host: display, GPU render node, session bus (warnings only) |
+| *(default)* image | Non-root user, writable home, image environment, UTF-8 locale. `git`, `gh`, `git-filter-repo`, `vim`, `rg`, `just`, `shellcheck`, each one exercised (commit, history rewrite, search, headless edit, a recipe, lint); `python3`, `pgrep`, `setsid`, `curl`, `zip`/`unzip`, `jq` found. JDK 17 and 21 compile and run a class, `JAVA_HOME` is 17. The Android SDK in `~/Android/Sdk`, if installed (a warning if not): accepted licence, packages, `adb`, `aapt2`, `d8`, `android.jar`. Gradle seed present and copied to `~/.gradle`. With `/dev/kvm`: `android-headless`, the emulator (`-version`, `-accel-check`, its libraries), the system image and the AVD (warnings while missing). Host: display, GPU render node, session bus (warnings only) |
 | `--project` | Also: the Android SDK is required, the checkout is readable by git and writable, `local.properties` is consistent and untracked, the wrapper runs the pinned Gradle on JDK 17, Gradle detects JDK 17 and 21 toolchains, then `./gradlew :shared:jvmTest :androidApp:assembleDebug` builds the debug APK |
 | `--full` | Also: `./gradlew check` and the structural gates `tool/m8_gate.sh` (which chains m1, m4, m5, m6, m7) and `tool/sp_chrome_morph_gate.sh`, what `quality.yml` runs |
+
+`--emulator` can be added to any level: it boots the headless emulator, takes
+a screenshot, checks that it is a real PNG and stops the emulator. It takes a
+few minutes and fails without `/dev/kvm`.
 
 ```bash
 foglietto-smoke-test               # the image, in seconds, offline
 foglietto-smoke-test --project     # plus a real build
 foglietto-smoke-test --full        # plus what quality.yml runs
+foglietto-smoke-test --emulator    # plus a boot of the headless emulator
 ```
 
 ## Android emulator
 
-The emulator does not run in this container: a rootless, SELinux-confined
-container has no X server and no DRM primary node, so the emulator's renderer
-cannot use the GPU there. It runs in the **android-dev-support** distrobox,
-shared by every project, with its own window, the side panel and hardware
-rendering ([guide](https://github.com/paolo-santucci/common-container/blob/main/docs/android-dev-support.md)).
+There are two emulators, for two jobs:
+
+| | Headless, in this container | Windowed, in `android-dev-support` |
+| --- | --- | --- |
+| For | Agents and scripts: run the app, screenshots, instrumented tests | You, by hand |
+| Needs | `/dev/kvm` (airtight-box `--kvm`) | The distrobox |
+| Rendering | Software: slower, fine for screenshots and tests | The GPU, with its own window |
+| Project code | Runs here: the container is the sandbox | Never |
+
+### Headless, for agents
+
+The bootstrap installs the emulator, the API 30 system image and the AVD
+`foglietto_api30` when the container has `/dev/kvm`
+([guide](https://github.com/paolo-santucci/common-container/blob/main/docs/android-headless-emulator.md)).
+`android-headless` drives it:
+
+```bash
+android-headless start                   # cold boot, waits for Android; prints emulator-5554
+bash tool/run_android.sh --serial emulator-5554   # build, install and launch the app
+android-headless screenshot /tmp/home.png
+./gradlew :androidApp:connectedDebugAndroidTest   # instrumented tests, if you need them
+android-headless stop
+```
+
+`android-headless status` tells whether it is booted; the emulator keeps
+running after the terminal that started it closes, until `stop` or the box
+stops. Its log is `~/.local/state/android-headless/emulator.log`. Without
+`--serial`, `tool/run_android.sh` starts its own emulator on the same AVD: use
+one or the other, not both at once.
+
+The AVD uses API 30 because that is the image `tool/run_android.sh` measured
+to boot under nested virtualisation (API 36 did not); the app's minSdk 26
+accepts it.
+
+### Windowed, for you
+
+A rootless, SELinux-confined container has no X server and no DRM primary
+node, so a windowed emulator cannot use the GPU there. It runs in the
+**android-dev-support** distrobox, shared by every project, with its own
+window, the side panel and hardware rendering
+([guide](https://github.com/paolo-santucci/common-container/blob/main/docs/android-dev-support.md)).
 
 Build here, install from the box:
 
@@ -222,9 +275,9 @@ The path is the APK seen from the box: your host home is under `/run/host`
 
 Never run this repository's scripts (`./gradlew`, `tool/*.sh`) in the box: it
 is not a sandbox, and agents can change those files. `tool/run_android.sh`
-does the whole cycle on a machine where the SDK, the emulator and the build
-run together (your host, outside any container); its `--serial` option
-targets a device that is already running.
+does the whole cycle where the SDK, the emulator and the build run together:
+this container with `/dev/kvm` (above); its `--serial` option targets a device
+that is already running.
 
 ## Build the image locally
 
@@ -260,11 +313,14 @@ sent to the build (`.dockerignore`, which Podman reads too).
 
 Every run lints the scripts in `container/` with shellcheck (following the
 common frameworks), executes the image smoke test, then the bootstrap and the
-`--project` smoke test against the checkout. The bootstrap installs the
-Android SDK inside the throwaway test container, accepting the licences for
-that run as `quality.yml` does; nothing of it reaches the published image. A
-manual run can also tick *full_check* (adds `./gradlew check` and the gates).
-Nothing is published unless every step passes.
+`--project` smoke test against the checkout, with `/dev/kvm`. The bootstrap
+installs the Android SDK and the headless emulator inside the throwaway test
+container, accepting the licences for that run as `quality.yml` does; nothing
+of it reaches the published image. Then `foglietto-smoke-test --emulator`
+boots the emulator and takes a screenshot, kept as an artifact: the weekly run
+catches a broken emulator or system image release. A manual run can also tick
+*full_check* (adds `./gradlew check` and the gates). Nothing is published
+unless every step passes.
 
 Dependabot (`.github/dependabot.yml`) opens a pull request when
 `container/common` changes; the same workflow tests it.
@@ -273,7 +329,11 @@ Dependabot (`.github/dependabot.yml`) opens a pull request when
 
 - **The Android SDK:** its licence forbids redistribution;
   `foglietto-bootstrap` installs it into your home.
-- **The emulator:** it runs in the android-dev-support distrobox.
+- **The emulator and its system image:** same licence as the SDK;
+  `foglietto-bootstrap` installs them into your home when the container has
+  `/dev/kvm`. The image only carries the libraries they load and
+  `android-headless`. The windowed emulator runs in the android-dev-support
+  distrobox.
 - **The iOS toolchain:** it needs macOS and Xcode.
 - **Release signing material:** the upload keystore and the Play service
   account exist only as CI secrets.
@@ -296,8 +356,19 @@ Dependabot (`.github/dependabot.yml`) opens a pull request when
 | `this shell lacked JAVA_HOME ...` | You entered without the image environment; open a login shell (`bash -l`) |
 | `podman build` fails on `container/common/...` | The submodule is not checked out: `git submodule update --init` |
 | `adb install` in the box cannot find the APK | Create the container with `--home-mode shared`, and check the path under `/run/host` |
+| `no /dev/kvm in this container` (TODO in the bootstrap), `no usable /dev/kvm` from `android-headless` | Recreate the box with `--kvm` (same name and image; the home is kept), then run `foglietto-bootstrap` |
+| `the emulator exited before Android booted` | Read the log lines it prints (full log in `~/.local/state/android-headless/emulator.log`); too little `--memory` or `--pids` also kills it |
+| `Running multiple emulators with the same AVD` | `tool/run_android.sh` and `android-headless` both started one: stop one of them, or pass `--serial emulator-5554` to the script |
 
 ## Changes
+
+**Headless emulator for agents.** Agents can run the app again inside the
+container, without a window: with `/dev/kvm` the bootstrap installs the
+emulator, the API 30 system image and the AVD `foglietto_api30`,
+`android-headless` starts it and takes screenshots, and
+`foglietto-smoke-test --emulator` is back as a boot test (CI runs it). The
+airtight-box command adds `--kvm` and `--memory 16g`. The windowed emulator
+stays in the android-dev-support distrobox.
 
 **Common container parts.** The scripts are now built on
 [common-container](https://github.com/paolo-santucci/common-container),
@@ -305,11 +376,10 @@ included as the `container/common` submodule: the common packages (now with
 `just`), the user, the bootstrap and smoke-test frameworks are shared by every
 project. The bootstrap's and smoke test's options are unchanged, except:
 
-- **The emulator moved out of the image**, with its libraries, Mesa,
-  `scrcpy`, Xwayland and `wayland-info`: it runs in the android-dev-support
-  distrobox. `foglietto-bootstrap --with-emulator` and `foglietto-smoke-test
-  --emulator` are gone; an SDK installed earlier keeps its emulator packages,
-  which nothing in this image uses any more.
+- **The windowed emulator moved out of the image**, with Mesa, `scrcpy`,
+  Xwayland and `wayland-info`: it runs in the android-dev-support distrobox.
+  `foglietto-bootstrap --with-emulator` is gone (the headless emulator above
+  replaces it).
 - The `USERNAME`, `USER_UID` and `USER_GID` build arguments are gone: the
   user is always `dev`, uid/gid 1000.
 

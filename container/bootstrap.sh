@@ -10,6 +10,9 @@
 #
 #   - the Android SDK, installed into ~/Android/Sdk after you accept its
 #     licences (they forbid shipping it in an image)
+#   - with /dev/kvm (airtight-box --kvm): the headless emulator, its API 30
+#     system image and the AVD foglietto_api30, for agents
+#     (android-headless; the same AVD tool/run_android.sh uses)
 #   - local.properties pointing at that SDK (gitignored)
 #   - the Gradle distribution, copied from the image's seed into ~/.gradle,
 #     and the project's dependencies, warmed per checkout
@@ -31,11 +34,19 @@ cc_is_checkout() { [[ -n "$1" && -x "$1/gradlew" && -f "$1/settings.gradle.kts" 
 . "$CC_ROOT/lib/bootstrap.sh"
 # shellcheck source=stacks/android-sdk/bootstrap.sh
 . "$CC_ROOT/stacks/android-sdk/bootstrap.sh"
+# shellcheck source=stacks/android-emulator/bootstrap.sh
+. "$CC_ROOT/stacks/android-emulator/bootstrap.sh"
 # shellcheck source=stacks/gradle/bootstrap.sh
 . "$CC_ROOT/stacks/gradle/bootstrap.sh"
 
 # Android SDK pins: keep in step with quality.yml / android-release.yml.
 CC_ANDROID_PACKAGES=("platform-tools" "platforms;android-36" "build-tools;36.0.0")
+# The headless emulator: the image, profile and AVD name tool/run_android.sh
+# defaults to (API 30 is what boots reliably under nested virtualisation;
+# minSdk 26 accepts it). Keep in step with container/smoke-test.sh.
+CC_ANDROID_EMULATOR_API=30
+CC_ANDROID_EMULATOR_DEVICE=pixel_2
+CC_ANDROID_EMULATOR_AVD=foglietto_api30
 
 FOGLIETTO_SKIP_GRADLE=0
 foglietto_options() {
@@ -93,6 +104,7 @@ foglietto_gradle_warmup_step() {
 
 cc_project_steps() {
     cc_android_sdk_step
+    cc_android_emulator_step
     foglietto_local_properties_step
     cc_gradle_seed_step
     foglietto_gradle_warmup_step
