@@ -55,11 +55,12 @@ docs/           Product vision, behaviour spec and UI design bible (kept locally
 ### Development container
 
 A container image has the Linux toolchain for the shared code and the Android
-app: JDK 17 and 21, the emulator's runtime, Gradle, `git`, `git-filter-repo`,
-`gh`, `vim` and `ripgrep`. The Android SDK cannot be redistributed, so
-`foglietto-bootstrap` installs it into your home after you accept its
-licences. GitHub Actions publishes the image to GHCR as
-`ghcr.io/paolo-santucci/foglietto`.
+app: JDK 17 and 21, Gradle, `git`, `git-filter-repo`, `gh`, `vim`, `ripgrep`
+and `just`. The Android SDK cannot be redistributed, so `foglietto-bootstrap`
+installs it into your home after you accept its licences. GitHub Actions
+publishes the image to GHCR as `ghcr.io/paolo-santucci/foglietto`; its common
+parts come from the `container/common` submodule
+([common-container](https://github.com/paolo-santucci/common-container)).
 
 ```bash
 podman run -it --rm --userns=keep-id:uid=1000,gid=1000 \
@@ -69,8 +70,8 @@ foglietto-bootstrap
 ```
 
 How to use it with Podman or airtight-box, the bootstrap script, the smoke
-tests and the Android emulator are described in
-**[CONTAINER.md](CONTAINER.md)**.
+tests and the Android emulator (in the `android-dev-support` distrobox) are
+described in **[CONTAINER.md](CONTAINER.md)**.
 
 ### Shared code on Linux or macOS
 

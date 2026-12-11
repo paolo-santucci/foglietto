@@ -1,10 +1,25 @@
 # Build context for container/Containerfile is the repository root, but the
-# image only needs the Gradle wrapper and the container scripts. Everything
-# else is excluded so builds stay fast and never pick up secrets or local
-# build output. Podman and Buildah read this file too.
-*
-!gradlew
-!gradle/wrapper/**
-!container/profile.sh
+# image only needs what is listed here: the container scripts, the common
+# parts from the container/common submodule and the Gradle wrapper (for the
+# seed). Sources, .git, build output and secrets never reach the builder.
+# Podman reads this file too.
+**
+!container/
+container/**
+!container/Containerfile
 !container/bootstrap.sh
 !container/smoke-test.sh
+!container/profile.sh
+!container/common/
+container/common/**
+!container/common/install/
+!container/common/install/**
+!container/common/lib/
+!container/common/lib/**
+!container/common/stacks/
+!container/common/stacks/**
+!gradlew
+!gradle/
+gradle/**
+!gradle/wrapper/
+!gradle/wrapper/**
