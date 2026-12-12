@@ -132,6 +132,9 @@ jobs:
             exit 1
           fi
           echo "Using simulator UDID: $UDID"
+          # Boot the simulator and wait for it to finish before testing. Left to
+          # xcodebuild, the first app launch on a cold iOS 27 simulator can time out.
+          xcrun simctl bootstatus "$UDID" -b
           xcodebuild test \
             -project iosApp/iosApp.xcodeproj \
             -scheme iosApp \
