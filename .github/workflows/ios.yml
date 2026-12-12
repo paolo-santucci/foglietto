@@ -27,21 +27,20 @@ jobs:
   # without signing. No IPA export and no TestFlight upload here.
   # ---------------------------------------------------------------------------
   build_ios:
-    # macos-26 ships Xcode 26 (iOS 26 SDK). Apple requires the iOS 26 SDK for
-    # all App Store uploads as of mid-2026 — macos-15 (Xcode 16 / iOS 18 SDK)
-    # causes a 409 rejection from altool even when signing succeeds.
-    runs-on: macos-26
+    # Xcode 27 is not on the macos-26 image: GitHub ships it on its own
+    # `xcode-27` runner label (macOS 27, arm64).
+    runs-on: xcode-27
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # Belt-and-suspenders Xcode selection: ensures Xcode 26 is active even if
-      # the runner image ships multiple Xcode versions.
-      - name: Select Xcode 26
+      # The image ships several Xcode 27 releases and its default is not always
+      # the newest; '27' selects the latest 27.x installed.
+      - name: Select Xcode 27
         uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: '26'
+          xcode-version: '27'
 
       # Temurin JDK 17 is required by the Kotlin/Native Gradle toolchain that
       # assembles the shared XCFramework. cache: gradle caches ~/.gradle on the
@@ -89,16 +88,16 @@ jobs:
   # False-green guard: the job fails if zero tests execute.
   # ---------------------------------------------------------------------------
   test_ios:
-    runs-on: macos-26
+    runs-on: xcode-27
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Select Xcode 26
+      - name: Select Xcode 27
         uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: '26'
+          xcode-version: '27'
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -112,8 +111,8 @@ jobs:
       - name: Assemble shared XCFramework
         run: ./gradlew :shared:assembleSharedReleaseXCFramework --no-daemon
 
-      # Run the iosAppTests suite on the iOS 26 Simulator.
-      # -destination: prefer OS=latest with a named device for Xcode 26 / macos-26.
+      # Run the iosAppTests suite on the iOS Simulator.
+      # -destination: prefer OS=latest with a named device for the xcode-27 image.
       # CODE_SIGNING_ALLOWED=NO: unit tests don't require signing.
       # -resultBundlePath: captures structured output for the false-green guard.
       # set -o pipefail: ensures xcpretty/grep failure propagates.
@@ -124,7 +123,7 @@ jobs:
           set -o pipefail
           # Dynamically select the first available iPhone simulator UDID so the job
           # is not tied to a fixed device name or OS version that may not be installed
-          # on the macos-26 runner image.  If no simulator is found, print the list
+          # on the xcode-27 runner image.  If no simulator is found, print the list
           # and fail early with a clear error.
           UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next((x['udid'] for rt in d for x in d[rt] if x.get('isAvailable') and x['name'].startswith('iPhone')), ''))")
           if [ -z "$UDID" ]; then
@@ -186,9 +185,8 @@ jobs:
   # structurally gone per assessment §6).
   # ---------------------------------------------------------------------------
   deploy_testflight:
-    # macos-26 ships Xcode 26 (iOS 26 SDK). Apple requires the iOS 26 SDK for
-    # all App Store uploads as of mid-2026.
-    runs-on: macos-26
+    # Same Xcode 27 image as build_ios, so what ships is what CI verified.
+    runs-on: xcode-27
     if: startsWith(github.ref, 'refs/tags/v')
 
     steps:
@@ -196,10 +194,10 @@ jobs:
         uses: actions/checkout@v4
 
       # Belt-and-suspenders Xcode selection.
-      - name: Select Xcode 26
+      - name: Select Xcode 27
         uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: '26'
+          xcode-version: '27'
 
       # Temurin JDK 17 for the Gradle/Kotlin/Native XCFramework assembly step.
       - name: Set up JDK 17
