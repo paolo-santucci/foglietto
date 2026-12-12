@@ -339,6 +339,51 @@ final class NoteEditorInsetTests: XCTestCase {
         XCTAssertEqual(view.contentOffset.y, -500, accuracy: 0.5)
     }
 
+    /// The off-screen text case: the offset is out of range and no scroll callback follows
+    /// (no delegate here), so only the layout pass can bring the text back.
+    func testIdleLayoutClampsAnOffsetLeftBelowTheContent() {
+        let window = TestSafeAreaWindow(safeAreaTop: 59)
+        let view = makeScrolledEditor(in: window)
+        view.setContentOffset(CGPoint(x: 0, y: view.contentSize.height), animated: false)
+
+        view.setNeedsLayout()
+        view.layoutIfNeeded()
+
+        let range = NoteEditor.NoteTextView.restingRange(
+            contentSize: view.contentSize,
+            boundsHeight: view.bounds.height,
+            adjustedInset: view.adjustedContentInset
+        )
+        XCTAssertLessThanOrEqual(view.contentOffset.y, range.upperBound + 0.5)
+        XCTAssertGreaterThanOrEqual(view.contentOffset.y, range.lowerBound - 0.5)
+        XCTAssertFalse(view.isFirstResponder)
+    }
+
+    func testLongWrappedPasteWhileIdleLeavesTheCaretVisible() throws {
+        let window = TestSafeAreaWindow(safeAreaTop: 59)
+        let view = NoteEditor.NoteTextView(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
+        window.addSubview(view)
+        view.contentInsetAdjustmentBehavior = .never
+        view.contentInset.top = 103
+        let coordinator = NoteEditor.Coordinator(viewModel: NoteViewModel(settings: StubSettingsRepository()))
+        coordinator.textView = view
+        view.delegate = coordinator
+        view.layoutIfNeeded()
+
+        UIPasteboard.general.string = String(
+            repeating: "A long pasted paragraph that wraps across several lines. ",
+            count: 100
+        )
+        coordinator.pasteAtCaret()
+        view.layoutIfNeeded()
+
+        let caretPosition = try XCTUnwrap(
+            view.position(from: view.beginningOfDocument, offset: view.selectedRange.location)
+        )
+        XCTAssertTrue(view.bounds.intersects(view.caretRect(for: caretPosition)))
+        XCTAssertFalse(view.isFirstResponder)
+    }
+
     func testRestingRangeCollapsesShortContentToTopAnchor() {
         let range = NoteEditor.NoteTextView.restingRange(
             contentSize: CGSize(width: 390, height: 200),
