@@ -121,11 +121,27 @@ jobs:
           NSUnbufferedIO: YES
         run: |
           set -o pipefail
-          # Dynamically select the first available iPhone simulator UDID so the job
-          # is not tied to a fixed device name or OS version that may not be installed
-          # on the xcode-27 runner image.  If no simulator is found, print the list
-          # and fail early with a clear error.
-          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next((x['udid'] for rt in d for x in d[rt] if x.get('isAvailable') and x['name'].startswith('iPhone')), ''))")
+          # Pick an iPhone on the newest installed iOS runtime, so the simulator
+          # matches the selected Xcode (the image also ships older runtimes).
+          # iPhone Duo is skipped: the UI tests target a single-screen phone.
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, re, sys
+          found = []
+          for runtime, devices in json.load(sys.stdin)["devices"].items():
+              match = re.search(r"SimRuntime\.iOS-([0-9-]+)$", runtime)
+              if not match:
+                  continue
+              version = tuple(int(part) for part in match.group(1).split("-"))
+              for device in devices:
+                  name = device["name"]
+                  if device.get("isAvailable") and name.startswith("iPhone") and "Duo" not in name:
+                      found.append((version, device["udid"], name))
+                      break
+          if found:
+              version, udid, name = max(found, key=lambda item: item[0])
+              print(name, "on iOS", ".".join(map(str, version)), file=sys.stderr)
+              print(udid)
+          ')
           if [ -z "$UDID" ]; then
             echo 'ERROR: No available iPhone simulator found on this runner.' >&2
             xcrun simctl list devices available
