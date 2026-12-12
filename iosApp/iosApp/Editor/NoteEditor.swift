@@ -142,6 +142,9 @@ struct NoteEditor: UIViewRepresentable {
             }
 
             settleRestoredAnchor()
+            // TextKit can correct its estimated content height without any offset write,
+            // so `scrollViewDidScroll` alone misses an offset this leaves out of range.
+            clampIdleOffset()
         }
 
         /// Keeps a freshly restored, untouched viewport on the top anchor.
@@ -178,6 +181,14 @@ struct NoteEditor: UIViewRepresentable {
         override var contentInset: UIEdgeInsets {
             didSet {
                 if restoredAnchorInset != nil { setNeedsLayout() }
+            }
+        }
+
+        /// A new content height must reach the idle clamp even when nothing scrolls. It is
+        /// deferred to layout so a transient height during a text mutation is not acted on.
+        override var contentSize: CGSize {
+            didSet {
+                if contentSize != oldValue, !isFirstResponder { setNeedsLayout() }
             }
         }
 
@@ -486,9 +497,16 @@ struct NoteEditor: UIViewRepresentable {
             mirrorUndoState()
             // Programmatic replacement bypasses UIKit's own caret scrolling, so a paste
             // while the keyboard is up can leave the caret (and the pasted tail) outside
-            // the visible area. Bring the caret into view; the idle clamp after it is a
-            // no-op while first responder by design.
-            tv.scrollRangeToVisible(tv.selectedRange)
+            // the visible area. Lay the whole text out first so the target is not computed
+            // from an estimated height, then bring the caret into view; the idle clamp
+            // after it is a no-op while first responder by design.
+            if let layoutManager = tv.textLayoutManager {
+                layoutManager.ensureLayout(for: layoutManager.documentRange)
+            }
+            tv.layoutIfNeeded()
+            UIView.performWithoutAnimation {
+                tv.scrollRangeToVisible(tv.selectedRange)
+            }
             (tv as? NoteTextView)?.clampIdleOffset()
         }
 
