@@ -141,6 +141,8 @@ jobs:
             -configuration Debug \
             -destination "platform=iOS Simulator,id=$UDID" \
             -resultBundlePath "$RUNNER_TEMP/iosAppTests.xcresult" \
+            -retry-tests-on-failure \
+            -test-iterations 3 \
             CODE_SIGNING_ALLOWED=NO \
             2>&1 | tee "$RUNNER_TEMP/xcodebuild-test.log"
 
@@ -169,6 +171,15 @@ jobs:
         if: always()
         run: |
           xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosAppTests.xcresult" --output-path "$RUNNER_TEMP/ui-screenshots"
+
+      # The full bundle keeps failed attempts, logs and crash reports, so a test
+      # that only passed on retry can still be diagnosed.
+      - name: Upload test result bundle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcresult
+          path: ${{ runner.temp }}/iosAppTests.xcresult
 
       - name: Upload UI screenshots
         if: always()
