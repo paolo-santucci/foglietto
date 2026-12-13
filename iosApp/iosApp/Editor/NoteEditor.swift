@@ -87,14 +87,21 @@ struct NoteEditor: UIViewRepresentable {
     /// toolbar closures can reach it without UIKit coupling.
     let coordinatorBox: CoordinatorBox?
 
+    /// Height the floating bottom toolbar covers above the bottom safe area. UIKit does
+    /// not see that SwiftUI chrome, so it is reserved as a content inset; otherwise
+    /// caret scrolling treats the space under the toolbar as visible.
+    let bottomChrome: CGFloat
+
     // MARK: Init
 
     init(
         viewModel: NoteViewModel,
-        coordinatorBox: CoordinatorBox? = nil
+        coordinatorBox: CoordinatorBox? = nil,
+        bottomChrome: CGFloat = 0
     ) {
         self.viewModel = viewModel
         self.coordinatorBox = coordinatorBox
+        self.bottomChrome = bottomChrome
     }
 
     // MARK: Editor text view
@@ -290,6 +297,8 @@ struct NoteEditor: UIViewRepresentable {
             applyFont(to: uiView)
         }
 
+        NoteEditor.reserveBottomChrome(bottomChrome, in: uiView)
+
         context.coordinator.reconcileText(in: uiView)
 
         NoteEditor.reconcileInset(of: uiView)
@@ -325,6 +334,17 @@ struct NoteEditor: UIViewRepresentable {
     /// initializer, so the update leg cannot be driven directly from the test target.
     static func reconcileInset(of uiView: UITextView) {
         (uiView as? NoteTextView)?.reconcileTopInset()
+    }
+
+    /// Divergence-only, like the other update-leg writes. A focused editor re-reveals
+    /// the caret, which a taller toolbar would otherwise cover.
+    static func reserveBottomChrome(_ height: CGFloat, in uiView: UITextView) {
+        guard uiView.contentInset.bottom != height else { return }
+        uiView.contentInset.bottom = height
+        uiView.verticalScrollIndicatorInsets.bottom = height
+        if uiView.isFirstResponder {
+            uiView.scrollRangeToVisible(uiView.selectedRange)
+        }
     }
 
     // MARK: - Private helpers

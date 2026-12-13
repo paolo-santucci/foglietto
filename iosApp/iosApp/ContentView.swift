@@ -40,7 +40,11 @@ struct ContentView: View {
                 isKeyboardPresented: isKeyboardPresented,
                 onCloseKeyboard: { [coordinatorBox] in coordinatorBox.coordinator?.closeKeyboard() }
             ) {
-                NoteEditor(viewModel: viewModel, coordinatorBox: coordinatorBox)
+                NoteEditor(
+                    viewModel: viewModel,
+                    coordinatorBox: coordinatorBox,
+                    bottomChrome: bottomChrome(bottomSafeAreaInset: geometry.safeAreaInsets.bottom)
+                )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .ignoresSafeArea()
                     .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -60,6 +64,14 @@ struct ContentView: View {
         .onChange(of: scenePhase) { _, newPhase in
             ContentView.dispatchScenePhase(newPhase, to: lifecycle, drainer: drainer)
         }
+    }
+
+    /// How far the bottom toolbar reaches above the bottom safe area; mirrors the
+    /// padding applied in `bottomToolbar`.
+    private func bottomChrome(bottomSafeAreaInset: CGFloat) -> CGFloat {
+        isKeyboardPresented
+            ? ChromeMetrics.keyboardToolbarHeight + ChromeMetrics.keyboardToolbarGap
+            : ChromeMetrics.pillHeight - min(bottomSafeAreaInset, ChromeMetrics.toolbarBottomOverhang)
     }
 
     private func bottomToolbar(bottomSafeAreaInset: CGFloat) -> some View {
