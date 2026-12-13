@@ -90,7 +90,7 @@ For a scoped test run:
 
 ### iOS app on macOS
 
-Use **Xcode 27** and JDK 17. Build the shared framework first:
+Use **Xcode 26** and JDK 17. Build the shared framework first:
 
 ```bash
 ./gradlew :shared:assembleSharedReleaseXCFramework
