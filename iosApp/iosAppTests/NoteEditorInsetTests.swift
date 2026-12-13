@@ -422,7 +422,7 @@ final class NoteEditorInsetTests: XCTestCase {
             inbox: ShareInbox(containerURL: FileManager.default.temporaryDirectory
                 .appendingPathComponent(UUID().uuidString)),
             normalize: { $0 },
-            saveCurrentBuffer: {},
+            saveCurrentBuffer: { true },
             populate: { _ in }
         )
         let scene = try XCTUnwrap(
