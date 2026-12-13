@@ -1,4 +1,5 @@
 import XCTest
+import SwiftUI
 import UIKit
 @testable import iosApp
 import shared
@@ -8,6 +9,15 @@ private final class StubSettingsRepository: SettingsRepository {
 
     func load() -> AppSettings { storedSettings }
     func save(settings: AppSettings) { storedSettings = settings }
+}
+
+private final class NoopRecoveryRepository: RecoveryRepository {
+    func save(text: String) -> String { "" }
+    func trim(keep: Int32) {}
+    func list() -> [RecoveryNote] { [] }
+    func read(path: String) -> String? { nil }
+    func delete(path: String) {}
+    func deleteAll() {}
 }
 
 @MainActor
@@ -382,6 +392,89 @@ final class NoteEditorInsetTests: XCTestCase {
         )
         XCTAssertTrue(view.bounds.intersects(view.caretRect(for: caretPosition)))
         XCTAssertFalse(view.isFirstResponder)
+    }
+
+    // MARK: Caret against the bottom toolbar, in the real ContentView hierarchy
+
+    func testPasteWithPillToolbarLeavesTheCaretAboveIt() throws {
+        try assertPasteLeavesCaretAboveToolbar(keyboardLayout: false)
+    }
+
+    /// The keyboard-up toolbar is taller and sits above the safe area. The notification
+    /// switches the toolbar layout without depending on the simulator's software keyboard.
+    func testPasteWithKeyboardToolbarLeavesTheCaretAboveIt() throws {
+        try assertPasteLeavesCaretAboveToolbar(keyboardLayout: true)
+    }
+
+    private func assertPasteLeavesCaretAboveToolbar(
+        keyboardLayout: Bool,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) throws {
+        let model = NoteViewModel(settings: StubSettingsRepository())
+        let recovery = NoopRecoveryRepository()
+        let lifecycle = LifecycleSaveCoordinator(
+            recovery: recovery,
+            textProvider: { model.text },
+            resetNote: { model.populate($0) }
+        )
+        let drainer = ShareInboxDrainer(
+            inbox: ShareInbox(containerURL: FileManager.default.temporaryDirectory
+                .appendingPathComponent(UUID().uuidString)),
+            normalize: { $0 },
+            saveCurrentBuffer: {},
+            populate: { _ in }
+        )
+        let scene = try XCTUnwrap(
+            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        )
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: ContentView(
+            viewModel: model, recovery: recovery, lifecycle: lifecycle, drainer: drainer
+        ))
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        settle(window)
+
+        if keyboardLayout {
+            NotificationCenter.default.post(
+                name: UIResponder.keyboardWillShowNotification, object: nil
+            )
+            settle(window)
+        }
+
+        let view = try XCTUnwrap(findEditor(in: window))
+        let coordinator = try XCTUnwrap(view.delegate as? NoteEditor.Coordinator)
+        UIPasteboard.general.string = (1...100).map { "Line \($0)" }.joined(separator: "\n")
+        coordinator.pasteAtCaret()
+        settle(window)
+
+        let safeBottom = window.safeAreaInsets.bottom
+        let toolbarTop = keyboardLayout
+            ? window.bounds.maxY - safeBottom
+                - ChromeMetrics.keyboardToolbarGap - ChromeMetrics.keyboardToolbarHeight
+            : window.bounds.maxY - safeBottom
+                + min(safeBottom, ChromeMetrics.toolbarBottomOverhang) - ChromeMetrics.pillHeight
+        let caret = view.convert(view.caretRect(for: view.endOfDocument), to: window)
+        let geometry = "caret \(caret), toolbar top \(toolbarTop), "
+            + "editor \(view.convert(view.bounds, to: window)), "
+            + "adjusted inset \(view.adjustedContentInset), safe area \(window.safeAreaInsets), "
+            + "content size \(view.contentSize), offset \(view.contentOffset)"
+
+        XCTAssertGreaterThan(view.contentSize.height, view.bounds.height, geometry, file: file, line: line)
+        XCTAssertGreaterThanOrEqual(caret.minY, window.safeAreaInsets.top, geometry, file: file, line: line)
+        XCTAssertLessThanOrEqual(caret.maxY, toolbarTop + 0.5, geometry, file: file, line: line)
+    }
+
+    private func settle(_ window: UIWindow) {
+        window.layoutIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        window.layoutIfNeeded()
+    }
+
+    private func findEditor(in view: UIView) -> NoteEditor.NoteTextView? {
+        if let editor = view as? NoteEditor.NoteTextView { return editor }
+        return view.subviews.lazy.compactMap { self.findEditor(in: $0) }.first
     }
 
     func testRestingRangeCollapsesShortContentToTopAnchor() {
