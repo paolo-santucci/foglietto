@@ -126,6 +126,11 @@ class ClearControllerTest {
                 release.countDown()
             }
 
+            // A save's future completes inside `command.run()`, so both callers can return before
+            // the recorder has logged the last "end". Drain the executor before reading it.
+            harness.recording.shutdown()
+            assertTrue(harness.recording.awaitTermination(2, TimeUnit.SECONDS))
+
             // Strictly sequential: no two saves ever overlapped on the shared executor.
             assertEquals(1, harness.recording.maxConcurrent.get())
             assertEquals(
