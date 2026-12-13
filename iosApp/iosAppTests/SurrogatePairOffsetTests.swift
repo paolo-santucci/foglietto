@@ -10,7 +10,7 @@
 // model and the Swift NSString-backed TextOffsetBridge agree on UTF-16 unit
 // count (NFR-01, FR-06, EC-02).
 //
-// CI-verified on xcode-27 runner, iOS Simulator.  No local Swift compile.
+// CI-verified on macos-26 / Xcode 26 iOS Simulator.  No local Swift compile.
 // Registration in the iosAppTests target is owned by TASK-08 (this file).
 //
 // Spec refs: NFR-01, FR-06, FR-08; §6.1 EC-02/EC-15; §7.2 section B/C; TASK-08.
