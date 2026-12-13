@@ -306,10 +306,15 @@ sent to the build (`.dockerignore`, which Podman reads too).
 
 | Trigger | Builds and tests | Publishes |
 | --- | --- | --- |
-| Push to `main` touching `container/**`, `.dockerignore`, `.gitmodules`, the workflow, `gradle/wrapper/**` or `gradle/libs.versions.toml` | yes | `latest`, `sha-<commit>` |
+| Push to `main` touching `container/**`, `.dockerignore`, `.gitmodules`, the workflow or `gradle/wrapper/**` (the Gradle version the image caches) | yes | `latest`, `sha-<commit>` |
 | Pull request to `main` touching the same paths | yes | no |
 | Weekly schedule (Monday 03:17 UTC): Ubuntu security fixes, new `gh` and JDK patch releases | yes | `latest`, `sha-<commit>`, `YYYYMMDD` |
 | Manual run (**Actions → Container image → Run workflow**) | yes | when run on `main` |
+
+The image is the environment, not the application: a change to the sources,
+to the Gradle version catalogue, or to any other file outside the paths above does not
+rebuild it. The seeds catch up at the weekly rebuild; until then the
+bootstrap and the package manager fetch what is missing.
 
 Every run lints the scripts in `container/` with shellcheck (following the
 common frameworks), executes the image smoke test, then the bootstrap and the
