@@ -221,7 +221,7 @@ final class NoteEditorInsetTests: XCTestCase {
             XCTAssertEqual(view.textContainerInset.top, 0)
             XCTAssertEqual(view.textContainerInset.left, ChromeMetrics.chromeHorizontalInset)
             XCTAssertEqual(view.textContainerInset.right, ChromeMetrics.chromeHorizontalInset)
-            XCTAssertEqual(view.contentInsetAdjustmentBehavior, .always)
+            XCTAssertEqual(view.contentInsetAdjustmentBehavior, .automatic)
             view.removeFromSuperview()
         }
     }
