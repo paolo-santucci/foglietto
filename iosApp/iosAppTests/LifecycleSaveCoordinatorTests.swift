@@ -418,6 +418,7 @@ final class LifecycleSaveCoordinatorTests: XCTestCase {
             resetNote: { resetCalls.append($0) }
         )
 
+        coordinator.onBackground()
         coordinator.onActive()
 
         XCTAssertEqual(resetCalls, [""],

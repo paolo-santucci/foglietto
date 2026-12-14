@@ -96,6 +96,13 @@ final class LifecycleSaveCoordinator {
     /// left the app from is reset on the next `.active` like every other buffer.
     private var keepsInboundSeed: Bool = false
 
+    /// `true` once `.background` arrived and no `.active` has answered it yet.
+    ///
+    /// Only a real exit ends a note. A system prompt (the paste permission alert),
+    /// Control Center or a call moves the scene to `.inactive` and back to
+    /// `.active`; resetting there erases text that was never saved.
+    private var leftForeground: Bool = false
+
     // MARK: - Init
 
     /// - Parameters:
@@ -153,6 +160,7 @@ final class LifecycleSaveCoordinator {
         // the current session, so the next `.active` resets it like any buffer.
         // Cleared BEFORE the burst guard so a skipped save cannot keep it alive.
         keepsInboundSeed = false
+        leftForeground = true
 
         // Burst guard: skip if we already saved this background episode.
         guard !savedThisEpisode else { return }
@@ -186,8 +194,8 @@ final class LifecycleSaveCoordinator {
         if persisted { savedThisEpisode = true }
     }
 
-    /// ScenePhase `.active`. Resets the ephemeral note (`resetNote("")`) and
-    /// clears the per-episode burst guard.
+    /// ScenePhase `.active`. After a `.background`, resets the ephemeral note
+    /// (`resetNote("")`); always clears the per-episode burst guard.
     ///
     /// The single exception is a buffer that holds an inbound seed the app has
     /// never left the foreground from: `adoptInboundSeed()` armed the guard, so
@@ -197,9 +205,10 @@ final class LifecycleSaveCoordinator {
     /// (a URL hand-off bounces `.active` → `.inactive` → `.active`), which is why
     /// the guard is NOT consumed here: only `.background` clears it.
     func onActive() {
-        if !keepsInboundSeed {
+        if leftForeground && !keepsInboundSeed {
             resetNote("")
         }
+        leftForeground = false
         savedThisEpisode = false
     }
 

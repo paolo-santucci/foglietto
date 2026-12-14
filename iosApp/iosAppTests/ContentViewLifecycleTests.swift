@@ -119,7 +119,8 @@ final class ContentViewLifecycleTests: XCTestCase {
             resetNote: { value in resetCapture.append(value) }
         )
 
-        // Act: drive the dispatch seam with .active.
+        // Act: leave, then drive the dispatch seam with .active.
+        ContentView.dispatchScenePhase(.background, to: coordinator)
         ContentView.dispatchScenePhase(.active, to: coordinator)
 
         // Assert: onActive() ran → resetNote("") was recorded exactly once.
@@ -186,6 +187,24 @@ final class ContentViewLifecycleTests: XCTestCase {
             "dispatchScenePhase(.inactive) must not trigger a buffer reset (FR-14 no-op)")
     }
 
+    /// The paste permission alert, Control Center or a call bounce the scene through
+    /// `.inactive` without ever backgrounding it: the note must survive.
+    func test_activeAfterAnInterruption_keepsTheNote() {
+        var resetCapture: [String] = []
+        let coordinator = LifecycleSaveCoordinator(
+            recovery: LifecycleWiringSpyRepository(),
+            textProvider: { "pasted" },
+            resetNote: { value in resetCapture.append(value) }
+        )
+
+        ContentView.dispatchScenePhase(.active, to: coordinator)
+        ContentView.dispatchScenePhase(.inactive, to: coordinator)
+        ContentView.dispatchScenePhase(.active, to: coordinator)
+
+        XCTAssertEqual(resetCapture, [],
+            "an activation that does not follow .background must not clear the note")
+    }
+
     // -----------------------------------------------------------------------
     // MARK: - .active — reset BEFORE the warm drain (FR-17, EC-17, C-2)
     // -----------------------------------------------------------------------
@@ -223,6 +242,7 @@ final class ContentViewLifecycleTests: XCTestCase {
         let revisionsBefore = viewModel.populationRevision
 
         // Act.
+        ContentView.dispatchScenePhase(.background, to: coordinator)
         ContentView.dispatchScenePhase(.active, to: coordinator, drainer: drainer)
 
         // Assert: the reset landed before the drain; both mutations, one turn.
@@ -388,6 +408,7 @@ final class ContentViewLifecycleTests: XCTestCase {
         )
 
         // Act: two-argument form — no drainer.
+        ContentView.dispatchScenePhase(.background, to: coordinator)
         ContentView.dispatchScenePhase(.active, to: coordinator)
 
         // Assert.
@@ -501,6 +522,7 @@ final class ContentViewLifecycleTests: XCTestCase {
         )
 
         // Act: must return normally (no throw, no crash) with an empty inbox.
+        ContentView.dispatchScenePhase(.background, to: coordinator)
         ContentView.dispatchScenePhase(.active, to: coordinator, drainer: drainer)
 
         // Assert.
