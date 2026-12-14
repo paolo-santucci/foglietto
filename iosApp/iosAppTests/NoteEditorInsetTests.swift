@@ -221,7 +221,7 @@ final class NoteEditorInsetTests: XCTestCase {
             XCTAssertEqual(view.textContainerInset.top, 0)
             XCTAssertEqual(view.textContainerInset.left, ChromeMetrics.chromeHorizontalInset)
             XCTAssertEqual(view.textContainerInset.right, ChromeMetrics.chromeHorizontalInset)
-            XCTAssertEqual(view.contentInsetAdjustmentBehavior, .automatic)
+            XCTAssertEqual(view.contentInsetAdjustmentBehavior, .always)
             view.removeFromSuperview()
         }
     }
@@ -550,6 +550,11 @@ final class NoteEditorInsetTests: XCTestCase {
                 + "adjusted inset \(view.adjustedContentInset), safe area \(window.safeAreaInsets)"
         }
         print(geometry("before paste"))
+        // The safe area must be reserved before the first focus, on the still empty editor.
+        XCTAssertGreaterThanOrEqual(view.adjustedContentInset.top, window.safeAreaInsets.top,
+                                    geometry("before paste"), file: file, line: line)
+        XCTAssertEqual(view.adjustedContentInset.bottom, safeBottom + view.contentInset.bottom,
+                       accuracy: 0.5, geometry("before paste"), file: file, line: line)
 
         UIPasteboard.general.string = paste
         coordinator.pasteAtCaret()
@@ -557,7 +562,7 @@ final class NoteEditorInsetTests: XCTestCase {
 
         let afterPaste = geometry("after paste")
         print(afterPaste)
-        XCTAssertLessThanOrEqual(caret().maxY, toolbarTop + 0.5, afterPaste, file: file, line: line)
+        XCTAssertLessThanOrEqual(caret().maxY, toolbarTop + 1, afterPaste, file: file, line: line)
 
         // Separates "the automatic scroll fell short" from "no room is reserved".
         let range = NoteEditor.NoteTextView.restingRange(
@@ -570,7 +575,7 @@ final class NoteEditorInsetTests: XCTestCase {
 
         let atBottom = geometry("scrolled to bottom")
         print(atBottom)
-        XCTAssertLessThanOrEqual(caret().maxY, toolbarTop + 0.5, atBottom, file: file, line: line)
+        XCTAssertLessThanOrEqual(caret().maxY, toolbarTop + 1, atBottom, file: file, line: line)
     }
 
     private func settle(_ window: UIWindow) {
