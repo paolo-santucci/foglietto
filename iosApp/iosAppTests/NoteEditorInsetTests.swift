@@ -466,6 +466,118 @@ final class NoteEditorInsetTests: XCTestCase {
         XCTAssertLessThanOrEqual(caret.maxY, toolbarTop + 0.5, geometry, file: file, line: line)
     }
 
+    // MARK: Cold-start paste (launch reset, editor never focused)
+    //
+    // Device report: a paste ends under the bottom toolbar until the keyboard has been
+    // opened once. Each content shape runs cold and after one focus, so the logs show
+    // what the first focus changes.
+
+    func testColdPasteOfManyLines() throws { try assertLaunchPaste(manyLines, focusFirst: false) }
+    func testWarmPasteOfManyLines() throws { try assertLaunchPaste(manyLines, focusFirst: true) }
+    func testColdPasteOfWrappedParagraphs() throws { try assertLaunchPaste(wrappedParagraphs, focusFirst: false) }
+    func testWarmPasteOfWrappedParagraphs() throws { try assertLaunchPaste(wrappedParagraphs, focusFirst: true) }
+    func testColdPasteSlightlyTallerThanTheScreen() throws { try assertLaunchPaste(justOverflowing, focusFirst: false) }
+    func testWarmPasteSlightlyTallerThanTheScreen() throws { try assertLaunchPaste(justOverflowing, focusFirst: true) }
+
+    private var manyLines: String {
+        (1...100).map { "Line \($0)" }.joined(separator: "\n")
+    }
+
+    private var wrappedParagraphs: String {
+        let sentence = "A long pasted paragraph that wraps across several lines. "
+        return (1...30).map { "\($0). " + String(repeating: sentence, count: 4) }.joined(separator: "\n\n")
+    }
+
+    private var justOverflowing: String {
+        (1...34).map { "Line \($0)" }.joined(separator: "\n")
+    }
+
+    private func assertLaunchPaste(
+        _ paste: String,
+        focusFirst: Bool,
+        name: String = #function,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) throws {
+        let model = NoteViewModel(settings: StubSettingsRepository())
+        let recovery = NoopRecoveryRepository()
+        let lifecycle = LifecycleSaveCoordinator(
+            recovery: recovery,
+            textProvider: { model.text },
+            resetNote: { model.populate($0) }
+        )
+        let drainer = ShareInboxDrainer(
+            inbox: ShareInbox(containerURL: FileManager.default.temporaryDirectory
+                .appendingPathComponent(UUID().uuidString)),
+            normalize: { $0 },
+            saveCurrentBuffer: { true },
+            populate: { _ in }
+        )
+        let scene = try XCTUnwrap(
+            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        )
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: ContentView(
+            viewModel: model, recovery: recovery, lifecycle: lifecycle, drainer: drainer
+        ))
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        settle(window)
+
+        // A hosted view never gets the scene-phase change that a real launch delivers.
+        ContentView.dispatchScenePhase(.active, to: lifecycle, drainer: drainer)
+        settle(window)
+
+        let view = try XCTUnwrap(findEditor(in: window))
+        let coordinator = try XCTUnwrap(view.delegate as? NoteEditor.Coordinator)
+        if focusFirst {
+            XCTAssertTrue(view.becomeFirstResponder(), file: file, line: line)
+            settle(window)
+            view.resignFirstResponder()
+            settle(window)
+        }
+
+        let safeBottom = window.safeAreaInsets.bottom
+        let toolbarTop = window.bounds.maxY - safeBottom
+            + min(safeBottom, ChromeMetrics.toolbarBottomOverhang) - ChromeMetrics.pillHeight
+        func caret() -> CGRect {
+            view.convert(view.caretRect(for: view.endOfDocument), to: window)
+        }
+        func geometry(_ stage: String) -> String {
+            "COLDPASTE \(name) \(stage): caret \(caret()), toolbar top \(toolbarTop), "
+                + "offset \(view.contentOffset.y), content height \(view.contentSize.height), "
+                + "bounds height \(view.bounds.height), content inset \(view.contentInset), "
+                + "adjusted inset \(view.adjustedContentInset), safe area \(window.safeAreaInsets)"
+        }
+        print(geometry("before paste"))
+        // The safe area must be reserved before the first focus, on the still empty editor.
+        XCTAssertGreaterThanOrEqual(view.adjustedContentInset.top, window.safeAreaInsets.top,
+                                    geometry("before paste"), file: file, line: line)
+        XCTAssertEqual(view.adjustedContentInset.bottom, safeBottom + view.contentInset.bottom,
+                       accuracy: 0.5, geometry("before paste"), file: file, line: line)
+
+        UIPasteboard.general.string = paste
+        coordinator.pasteAtCaret()
+        settle(window)
+
+        let afterPaste = geometry("after paste")
+        print(afterPaste)
+        XCTAssertLessThanOrEqual(caret().maxY, toolbarTop + 1, afterPaste, file: file, line: line)
+
+        // Separates "the automatic scroll fell short" from "no room is reserved".
+        let range = NoteEditor.NoteTextView.restingRange(
+            contentSize: view.contentSize,
+            boundsHeight: view.bounds.height,
+            adjustedInset: view.adjustedContentInset
+        )
+        view.setContentOffset(CGPoint(x: view.contentOffset.x, y: range.upperBound), animated: false)
+        settle(window)
+
+        let atBottom = geometry("scrolled to bottom")
+        print(atBottom)
+        XCTAssertLessThanOrEqual(caret().maxY, toolbarTop + 1, atBottom, file: file, line: line)
+    }
+
     private func settle(_ window: UIWindow) {
         window.layoutIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.5))

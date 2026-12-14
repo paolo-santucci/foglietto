@@ -271,7 +271,9 @@ struct NoteEditor: UIViewRepresentable {
 
         textView.backgroundColor = .systemBackground
         textView.textColor = .label
-        textView.contentInsetAdjustmentBehavior = .automatic
+        // `.automatic` leaves the safe area out until the text is long enough to scroll or
+        // the editor has been focused, so a first paste scrolls against the wrong insets.
+        textView.contentInsetAdjustmentBehavior = .always
 
         textView.textContainerInset = UIEdgeInsets(
             top: ChromeMetrics.contentTopGap,
