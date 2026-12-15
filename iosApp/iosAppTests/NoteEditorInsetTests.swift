@@ -578,6 +578,34 @@ final class NoteEditorInsetTests: XCTestCase {
         XCTAssertLessThanOrEqual(caret().maxY, toolbarTop + 1, atBottom, file: file, line: line)
     }
 
+    /// Typed and pasted text must follow the appearance: black on the dark background otherwise.
+    func testTypedAndPastedTextUsesTheLabelColor() throws {
+        let scene = try XCTUnwrap(
+            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        )
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: NoteEditor(
+            viewModel: NoteViewModel(settings: StubSettingsRepository())
+        ))
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        settle(window)
+
+        let view = try XCTUnwrap(findEditor(in: window))
+        let coordinator = try XCTUnwrap(view.delegate as? NoteEditor.Coordinator)
+        view.insertText("typed ")
+        UIPasteboard.general.string = "pasted"
+        coordinator.pasteAtCaret()
+
+        XCTAssertEqual(view.typingAttributes[.foregroundColor] as? UIColor, UIColor.label)
+        for location in 0..<view.textStorage.length {
+            let color = view.textStorage.attribute(
+                .foregroundColor, at: location, effectiveRange: nil
+            ) as? UIColor
+            XCTAssertEqual(color, UIColor.label, "character \(location)")
+        }
+    }
+
     private func settle(_ window: UIWindow) {
         window.layoutIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.5))

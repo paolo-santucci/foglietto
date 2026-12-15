@@ -22,7 +22,10 @@ private func editorTextAttributes() -> [NSAttributedString.Key: Any] {
     style.lineHeightMultiple = editorLineHeightMultiple
     return [
         .font: UIFont.preferredFont(forTextStyle: .body),
-        .paragraphStyle: style
+        .paragraphStyle: style,
+        // Without it, assigning `typingAttributes` drops the view's `textColor` and new
+        // text is black, which is invisible in dark mode.
+        .foregroundColor: UIColor.label
     ]
 }
 
