@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Foglietto - "he" copy: the same 19 keys as values/strings.xml (pinned by StringInventoryTest).
+    Shared keys carry the iosApp/iosApp/Localizable.xcstrings values.
+-->
+<resources>
+
+    <string name="clear_editor">ניקוי העורך</string>
+    <string name="about">אודות</string>
+    <string name="undo">ביטול הפעולה</string>
+    <string name="redo">ביצוע מחדש</string>
+    <string name="indent">הגדלת הזחה</string>
+    <string name="outdent">הקטנת הזחה</string>
+    <string name="menu">תפריט</string>
+    <string name="open_menu">פתיחת התפריט</string>
+    <string name="copy">העתקה</string>
+    <string name="paste">הדבקה</string>
+    <string name="recent_notes">פתקים אחרונים</string>
+    <string name="no_recent_notes">אין פתקים אחרונים.</string>
+    <string name="restore_note_label">שחזור פתק: %1$s, נשמר ב־%2$s</string>
+    <string name="restore_this_note">שחזור פתק זה</string>
+    <string name="share">שיתוף</string>
+    <string name="share_text">שיתוף טקסט</string>
+    <string name="report_an_issue">דיווח על בעיה</string>
+    <string name="website">אתר אינטרנט</string>
+    <string name="editor_cleared">העורך נוקה</string>
+
+</resources>

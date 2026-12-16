@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Foglietto - "bg" copy: the same 19 keys as values/strings.xml (pinned by StringInventoryTest).
+    Shared keys carry the iosApp/iosApp/Localizable.xcstrings values.
+-->
+<resources>
+
+    <string name="clear_editor">Изчистване на редактора</string>
+    <string name="about">Относно</string>
+    <string name="undo">Отмяна</string>
+    <string name="redo">Повтаряне</string>
+    <string name="indent">Увеличаване на отстъпа</string>
+    <string name="outdent">Намаляване на отстъпа</string>
+    <string name="menu">Меню</string>
+    <string name="open_menu">Отваряне на менюто</string>
+    <string name="copy">Копиране</string>
+    <string name="paste">Поставяне</string>
+    <string name="recent_notes">Скорошни бележки</string>
+    <string name="no_recent_notes">Няма скорошни бележки.</string>
+    <string name="restore_note_label">Възстановяване на бележка: %1$s, запазена на %2$s</string>
+    <string name="restore_this_note">Възстановяване на тази бележка</string>
+    <string name="share">Споделяне</string>
+    <string name="share_text">Споделяне на текста</string>
+    <string name="report_an_issue">Докладване на проблем</string>
+    <string name="website">Уебсайт</string>
+    <string name="editor_cleared">Редакторът е изчистен</string>
+
+</resources>

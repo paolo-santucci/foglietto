@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Foglietto - "zh-Hant" copy: the same 19 keys as values/strings.xml (pinned by StringInventoryTest).
+    Shared keys carry the iosApp/iosApp/Localizable.xcstrings values.
+-->
+<resources>
+
+    <string name="clear_editor">清除編輯器</string>
+    <string name="about">關於</string>
+    <string name="undo">還原</string>
+    <string name="redo">重做</string>
+    <string name="indent">增加縮排</string>
+    <string name="outdent">減少縮排</string>
+    <string name="menu">選單</string>
+    <string name="open_menu">開啟選單</string>
+    <string name="copy">拷貝</string>
+    <string name="paste">貼上</string>
+    <string name="recent_notes">最近的備忘錄</string>
+    <string name="no_recent_notes">沒有最近的備忘錄。</string>
+    <string name="restore_note_label">回復備忘錄：%1$s，儲存於%2$s</string>
+    <string name="restore_this_note">回復此備忘錄</string>
+    <string name="share">分享</string>
+    <string name="share_text">分享文字</string>
+    <string name="report_an_issue">回報問題</string>
+    <string name="website">網站</string>
+    <string name="editor_cleared">已清除編輯器</string>
+
+</resources>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Foglietto - "ru" copy: the same 19 keys as values/strings.xml (pinned by StringInventoryTest).
+    Shared keys carry the iosApp/iosApp/Localizable.xcstrings values.
+-->
+<resources>
+
+    <string name="clear_editor">Очистить редактор</string>
+    <string name="about">О приложении</string>
+    <string name="undo">Отменить</string>
+    <string name="redo">Повторить</string>
+    <string name="indent">Увеличить отступ</string>
+    <string name="outdent">Уменьшить отступ</string>
+    <string name="menu">Меню</string>
+    <string name="open_menu">Открыть меню</string>
+    <string name="copy">Копировать</string>
+    <string name="paste">Вставить</string>
+    <string name="recent_notes">Недавние заметки</string>
+    <string name="no_recent_notes">Нет недавних заметок.</string>
+    <string name="restore_note_label">Восстановить заметку: %1$s, сохранена %2$s</string>
+    <string name="restore_this_note">Восстановить эту заметку</string>
+    <string name="share">Поделиться</string>
+    <string name="share_text">Поделиться текстом</string>
+    <string name="report_an_issue">Сообщить о проблеме</string>
+    <string name="website">Веб-сайт</string>
+    <string name="editor_cleared">Редактор очищен</string>
+
+</resources>

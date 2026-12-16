@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Foglietto - "vi" copy: the same 19 keys as values/strings.xml (pinned by StringInventoryTest).
+    Shared keys carry the iosApp/iosApp/Localizable.xcstrings values.
+-->
+<resources>
+
+    <string name="clear_editor">Xóa trình soạn thảo</string>
+    <string name="about">Giới thiệu</string>
+    <string name="undo">Hoàn tác</string>
+    <string name="redo">Làm lại</string>
+    <string name="indent">Tăng thụt lề</string>
+    <string name="outdent">Giảm thụt lề</string>
+    <string name="menu">Menu</string>
+    <string name="open_menu">Mở menu</string>
+    <string name="copy">Sao chép</string>
+    <string name="paste">Dán</string>
+    <string name="recent_notes">Ghi chú gần đây</string>
+    <string name="no_recent_notes">Không có ghi chú gần đây.</string>
+    <string name="restore_note_label">Khôi phục ghi chú: %1$s, đã lưu %2$s</string>
+    <string name="restore_this_note">Khôi phục ghi chú này</string>
+    <string name="share">Chia sẻ</string>
+    <string name="share_text">Chia sẻ văn bản</string>
+    <string name="report_an_issue">Báo cáo sự cố</string>
+    <string name="website">Trang web</string>
+    <string name="editor_cleared">Đã xóa trình soạn thảo</string>
+
+</resources>

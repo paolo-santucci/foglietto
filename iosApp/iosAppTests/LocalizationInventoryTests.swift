@@ -7,7 +7,7 @@
 // (FR-11, NFR-02, EC-26).
 //
 // The baseline below was captured from the tree BEFORE the share-sheet work
-// touched anything: 20 keys. It is a literal on purpose — computing it from the
+// touched anything (20 keys), plus "Redo" added with the Redo button: 21 keys. It is a literal on purpose — computing it from the
 // catalog at runtime would make the test agree with whatever the file says.
 // `Localizable.xcstrings` itself is never written by this suite.
 //
@@ -25,8 +25,10 @@ final class LocalizationInventoryTests: XCTestCase {
 
     private static let catalogPath = "iosApp/iosApp/Localizable.xcstrings"
 
-    /// The 20 `strings` keys of `iosApp/iosApp/Localizable.xcstrings`, captured
-    /// from the pre-change tree (2026-11-15, TASK-13). Sorted for a stable diff.
+    private static let infoPlistPath = "iosApp/iosApp/Info.plist"
+
+    /// The 21 `strings` keys of `iosApp/iosApp/Localizable.xcstrings`: 20 captured
+    /// on 2026-11-15 (TASK-13) plus "Redo". Sorted for a stable diff.
     private static let baselineKeys: Set<String> = [
         "About",
         "Clear editor",
@@ -41,6 +43,7 @@ final class LocalizationInventoryTests: XCTestCase {
         "Paste",
         "Paste text",
         "Recent notes",
+        "Redo",
         "Report an issue",
         "Restore note: %@, saved %@",
         "Restore this note",
@@ -71,12 +74,47 @@ final class LocalizationInventoryTests: XCTestCase {
         XCTAssertEqual(
             added,
             [],
-            "\(Self.catalogPath) gained \(added.count) key(s) \(added) — the inventory is 20 keys: no localizable copy without the spec (FR-11, NFR-02, EC-26)"
+            "\(Self.catalogPath) gained \(added.count) key(s) \(added) — the inventory is 21 keys: no localizable copy without the spec (FR-11, NFR-02, EC-26)"
         )
         XCTAssertEqual(
             removed,
             [],
             "\(Self.catalogPath) lost \(removed.count) baseline key(s) \(removed) — the inventory is exact"
+        )
+    }
+
+    /// The App Store lists the languages the binary declares: `CFBundleLocalizations`
+    /// must be exactly the catalog's languages (source language included).
+    func testInfoPlistDeclaresExactlyTheCatalogLanguages() throws {
+        let repository = try Repository.locate()
+        let catalog = try XCTUnwrap(
+            try JSONSerialization.jsonObject(
+                with: try Data(contentsOf: try repository.url(Self.catalogPath))
+            ) as? [String: Any]
+        )
+        let strings = try XCTUnwrap(catalog["strings"] as? [String: [String: Any]])
+        var catalogLanguages: Set<String> = [try XCTUnwrap(catalog["sourceLanguage"] as? String)]
+        for entry in strings.values {
+            let localizations = entry["localizations"] as? [String: Any] ?? [:]
+            catalogLanguages.formUnion(localizations.keys)
+        }
+
+        let plist = try XCTUnwrap(
+            try PropertyListSerialization.propertyList(
+                from: try Data(contentsOf: try repository.url(Self.infoPlistPath)),
+                format: nil
+            ) as? [String: Any]
+        )
+        let declared = try XCTUnwrap(
+            plist["CFBundleLocalizations"] as? [String],
+            "\(Self.infoPlistPath) must declare CFBundleLocalizations"
+        )
+
+        XCTAssertEqual(declared.count, Set(declared).count, "no language may be declared twice")
+        XCTAssertEqual(
+            declared.sorted(),
+            catalogLanguages.sorted(),
+            "\(Self.infoPlistPath) and \(Self.catalogPath) must list the same languages"
         )
     }
 }

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Foglietto - "hu" copy: the same 19 keys as values/strings.xml (pinned by StringInventoryTest).
+    Shared keys carry the iosApp/iosApp/Localizable.xcstrings values.
+-->
+<resources>
+
+    <string name="clear_editor">Szerkesztő törlése</string>
+    <string name="about">Névjegy</string>
+    <string name="undo">Visszavonás</string>
+    <string name="redo">Újra</string>
+    <string name="indent">Behúzás növelése</string>
+    <string name="outdent">Behúzás csökkentése</string>
+    <string name="menu">Menü</string>
+    <string name="open_menu">Menü megnyitása</string>
+    <string name="copy">Másolás</string>
+    <string name="paste">Beillesztés</string>
+    <string name="recent_notes">Legutóbbi jegyzetek</string>
+    <string name="no_recent_notes">Nincsenek legutóbbi jegyzetek.</string>
+    <string name="restore_note_label">Jegyzet visszaállítása: %1$s, mentve: %2$s</string>
+    <string name="restore_this_note">Jegyzet visszaállítása</string>
+    <string name="share">Megosztás</string>
+    <string name="share_text">Szöveg megosztása</string>
+    <string name="report_an_issue">Probléma jelentése</string>
+    <string name="website">Webhely</string>
+    <string name="editor_cleared">Szerkesztő törölve</string>
+
+</resources>

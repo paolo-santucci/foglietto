@@ -694,6 +694,174 @@ final class NoteEditorCoordinatorM4Tests: XCTestCase {
     }
 
     // -----------------------------------------------------------------------
+    // MARK: - Redo (Redo circle visible only when there is something to redo)
+    //
+    // `undo()` closes the run-loop event group before reverting, so `redo()` and
+    // `canRedo` can be read synchronously right after it.
+
+    /// redo() re-applies the undone edit and mirrors it into the view model.
+    func test_redo_afterUndo_reappliesEdit_andMirrorsViewModel() {
+        let vm = NoteViewModel(settings: StubSettingsRepository())
+        let (tv, coord, window) = makeMountedCoordinator(viewModel: vm)
+        defer { window.isHidden = true }
+        tv.text = "one"
+        tv.undoManager?.removeAllActions()
+
+        coord.applyIndentResult(text: "\tone", range: NSRange(location: 1, length: 0))
+        coord.undo()
+        XCTAssertEqual(tv.text, "one", "Precondition: the indent was undone")
+        XCTAssertTrue(tv.undoManager?.canRedo ?? false, "an undone edit must be redoable")
+
+        coord.redo()
+
+        XCTAssertEqual(tv.text, "\tone", "redo() must re-apply the undone edit")
+        XCTAssertEqual(vm.text, "\tone", "redo() must mirror the text back into the view model")
+    }
+
+    /// The redo mirror follows the stack: hidden after an edit, shown after undo,
+    /// hidden again once redone.
+    func test_onRedoStateChange_followsUndoAndRedo() {
+        let vm = NoteViewModel(settings: StubSettingsRepository())
+        let (tv, coord, window) = makeMountedCoordinator(viewModel: vm)
+        defer { window.isHidden = true }
+        tv.text = "one"
+        tv.undoManager?.removeAllActions()
+        var reported: [Bool] = []
+        coord.onRedoStateChange = { reported.append($0) }
+
+        coord.applyIndentResult(text: "\tone", range: NSRange(location: 1, length: 0))
+        XCTAssertEqual(reported.last, false, "a fresh edit leaves nothing to redo")
+
+        coord.undo()
+        XCTAssertEqual(reported.last, true, "undo makes the edit redoable")
+
+        coord.redo()
+        XCTAssertEqual(reported.last, false, "redo consumes the redo stack")
+    }
+
+    /// A new edit after undo discards the redo stack, and the mirror says so.
+    func test_onRedoStateChange_newEditAfterUndo_reportsFalse() {
+        let vm = NoteViewModel(settings: StubSettingsRepository())
+        let (tv, coord, window) = makeMountedCoordinator(viewModel: vm)
+        defer { window.isHidden = true }
+        tv.text = "one"
+        tv.undoManager?.removeAllActions()
+        var reported: [Bool] = []
+        coord.onRedoStateChange = { reported.append($0) }
+
+        coord.applyIndentResult(text: "\tone", range: NSRange(location: 1, length: 0))
+        coord.undo()
+        coord.applyIndentResult(text: "  one", range: NSRange(location: 2, length: 0))
+
+        XCTAssertEqual(reported.last, false, "a new edit must hide Redo")
+        XCTAssertFalse(tv.undoManager?.canRedo ?? false)
+    }
+
+    /// Typing after an undo discards the redo stack, and `textViewDidChange` reports it.
+    func test_textViewDidChange_typingAfterUndo_reportsNothingToRedo() {
+        let vm = NoteViewModel(settings: StubSettingsRepository())
+        let (tv, coord, window) = makeMountedCoordinator(viewModel: vm)
+        defer { window.isHidden = true }
+        tv.text = "one"
+        tv.undoManager?.removeAllActions()
+        coord.applyIndentResult(text: "\tone", range: NSRange(location: 1, length: 0))
+        coord.undo()
+        var reported: [Bool] = []
+        coord.onRedoStateChange = { reported.append($0) }
+
+        tv.insertText("x")
+        coord.textViewDidChange(tv)
+
+        XCTAssertEqual(reported.last, false, "typing must hide Redo")
+    }
+
+    /// A wholesale write (restore, inbound seed, reset) invalidates every recorded
+    /// range, so the redo stack is dropped and both mirrors report it.
+    func test_reconcileText_wholesaleWrite_dropsRedoHistory() {
+        let vm = NoteViewModel(settings: StubSettingsRepository())
+        let (tv, coord, window) = makeMountedCoordinator(viewModel: vm)
+        defer { window.isHidden = true }
+        tv.text = "one"
+        tv.undoManager?.removeAllActions()
+        coord.applyIndentResult(text: "\tone", range: NSRange(location: 1, length: 0))
+        coord.undo()
+        XCTAssertTrue(tv.undoManager?.canRedo ?? false, "Precondition: there is something to redo")
+        var undoReports: [Bool] = []
+        var redoReports: [Bool] = []
+        coord.onUndoStateChange = { undoReports.append($0) }
+        coord.onRedoStateChange = { redoReports.append($0) }
+
+        vm.populate("x")
+        coord.reconcileText(in: tv)
+
+        XCTAssertEqual(tv.text, "x")
+        XCTAssertFalse(tv.undoManager?.canUndo ?? false)
+        XCTAssertFalse(tv.undoManager?.canRedo ?? false)
+        XCTAssertEqual(undoReports.last, false)
+        XCTAssertEqual(redoReports.last, false)
+    }
+
+    /// The same write drops the undo stack.
+    func test_reconcileText_wholesaleWrite_dropsUndoHistory() {
+        let vm = NoteViewModel(settings: StubSettingsRepository())
+        let (tv, coord, window) = makeMountedCoordinator(viewModel: vm)
+        defer { window.isHidden = true }
+        tv.text = "one"
+        tv.undoManager?.removeAllActions()
+        coord.applyIndentResult(text: "\tone", range: NSRange(location: 1, length: 0))
+        XCTAssertTrue(tv.undoManager?.canUndo ?? false, "Precondition: there is something to undo")
+        var reported: [Bool] = []
+        coord.onUndoStateChange = { reported.append($0) }
+
+        vm.populate("x")
+        coord.reconcileText(in: tv)
+
+        XCTAssertFalse(tv.undoManager?.canUndo ?? false)
+        XCTAssertEqual(reported.last, false)
+    }
+
+    /// An update tick with matching text is not a write, so history survives it.
+    func test_reconcileText_matchingText_keepsUndoHistory() {
+        let vm = NoteViewModel(settings: StubSettingsRepository())
+        let (tv, coord, window) = makeMountedCoordinator(viewModel: vm)
+        defer { window.isHidden = true }
+        tv.text = "one"
+        tv.undoManager?.removeAllActions()
+        coord.applyIndentResult(text: "\tone", range: NSRange(location: 1, length: 0))
+        vm.updateText(tv.text)
+
+        coord.reconcileText(in: tv)
+
+        XCTAssertTrue(tv.undoManager?.canUndo ?? false)
+    }
+
+    /// redo() with nothing to redo leaves the buffer untouched and reports `false`.
+    func test_redo_emptyRedoStack_noOp() {
+        let vm = NoteViewModel(settings: StubSettingsRepository())
+        let (tv, coord, window) = makeMountedCoordinator(viewModel: vm)
+        defer { window.isHidden = true }
+        tv.text = "unchanged"
+        var reported: [Bool] = []
+        coord.onRedoStateChange = { reported.append($0) }
+
+        coord.redo()
+
+        XCTAssertEqual(tv.text, "unchanged")
+        XCTAssertEqual(vm.text, "unchanged")
+        XCTAssertEqual(reported, [false])
+    }
+
+    /// redo() when coordinator.textView is nil → no crash (EC-13 teardown safety).
+    func test_redo_nilTextView_noCrash() {
+        let vm = NoteViewModel(settings: StubSettingsRepository())
+        let coord = NoteEditor(viewModel: vm).makeCoordinator()
+
+        coord.redo()
+
+        XCTAssertEqual(vm.text, "")
+    }
+
+    // -----------------------------------------------------------------------
     // MARK: - textView weak reference nil-safety (EC-13 / FR-06)
 
     /// coordinator.textView becomes nil after the UITextView deallocates (no retain cycle, EC-13).

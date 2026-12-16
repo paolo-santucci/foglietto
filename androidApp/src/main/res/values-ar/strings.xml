@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Foglietto - "ar" copy: the same 19 keys as values/strings.xml (pinned by StringInventoryTest).
+    Shared keys carry the iosApp/iosApp/Localizable.xcstrings values.
+-->
+<resources>
+
+    <string name="clear_editor">مسح المحرر</string>
+    <string name="about">حول التطبيق</string>
+    <string name="undo">تراجع</string>
+    <string name="redo">إعادة</string>
+    <string name="indent">زيادة المسافة البادئة</string>
+    <string name="outdent">تقليل المسافة البادئة</string>
+    <string name="menu">القائمة</string>
+    <string name="open_menu">فتح القائمة</string>
+    <string name="copy">نسخ</string>
+    <string name="paste">لصق</string>
+    <string name="recent_notes">الملاحظات الحديثة</string>
+    <string name="no_recent_notes">لا توجد ملاحظات حديثة.</string>
+    <string name="restore_note_label">استعادة الملاحظة: %1$s، حُفظت في %2$s</string>
+    <string name="restore_this_note">استعادة هذه الملاحظة</string>
+    <string name="share">مشاركة</string>
+    <string name="share_text">مشاركة النص</string>
+    <string name="report_an_issue">الإبلاغ عن مشكلة</string>
+    <string name="website">الموقع الإلكتروني</string>
+    <string name="editor_cleared">تم مسح المحرر</string>
+
+</resources>

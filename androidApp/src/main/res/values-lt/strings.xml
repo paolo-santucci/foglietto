@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Foglietto - "lt" copy: the same 19 keys as values/strings.xml (pinned by StringInventoryTest).
+    Shared keys carry the iosApp/iosApp/Localizable.xcstrings values.
+-->
+<resources>
+
+    <string name="clear_editor">Išvalyti rengyklę</string>
+    <string name="about">Apie</string>
+    <string name="undo">Atšaukti</string>
+    <string name="redo">Perdaryti</string>
+    <string name="indent">Didinti įtrauką</string>
+    <string name="outdent">Mažinti įtrauką</string>
+    <string name="menu">Meniu</string>
+    <string name="open_menu">Atverti meniu</string>
+    <string name="copy">Kopijuoti</string>
+    <string name="paste">Įklijuoti</string>
+    <string name="recent_notes">Naujausios pastabos</string>
+    <string name="no_recent_notes">Nėra naujausių pastabų.</string>
+    <string name="restore_note_label">Atkurti pastabą: %1$s, išsaugota %2$s</string>
+    <string name="restore_this_note">Atkurti šią pastabą</string>
+    <string name="share">Bendrinti</string>
+    <string name="share_text">Bendrinti tekstą</string>
+    <string name="report_an_issue">Pranešti apie problemą</string>
+    <string name="website">Svetainė</string>
+    <string name="editor_cleared">Rengyklė išvalyta</string>
+
+</resources>

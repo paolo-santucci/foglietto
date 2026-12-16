@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Foglietto - "tr" copy: the same 19 keys as values/strings.xml (pinned by StringInventoryTest).
+    Shared keys carry the iosApp/iosApp/Localizable.xcstrings values.
+-->
+<resources>
+
+    <string name="clear_editor">Düzenleyiciyi temizle</string>
+    <string name="about">Hakkında</string>
+    <string name="undo">Geri al</string>
+    <string name="redo">Yinele</string>
+    <string name="indent">Girintiyi artır</string>
+    <string name="outdent">Girintiyi azalt</string>
+    <string name="menu">Menü</string>
+    <string name="open_menu">Menüyü aç</string>
+    <string name="copy">Kopyala</string>
+    <string name="paste">Yapıştır</string>
+    <string name="recent_notes">Son notlar</string>
+    <string name="no_recent_notes">Son not yok.</string>
+    <string name="restore_note_label">Notu geri yükle: %1$s, kaydedilme: %2$s</string>
+    <string name="restore_this_note">Bu notu geri yükle</string>
+    <string name="share">Paylaş</string>
+    <string name="share_text">Metni paylaş</string>
+    <string name="report_an_issue">Sorun bildir</string>
+    <string name="website">Web sitesi</string>
+    <string name="editor_cleared">Düzenleyici temizlendi</string>
+
+</resources>

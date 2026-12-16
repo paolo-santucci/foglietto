@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Foglietto - "ja" copy: the same 19 keys as values/strings.xml (pinned by StringInventoryTest).
+    Shared keys carry the iosApp/iosApp/Localizable.xcstrings values.
+-->
+<resources>
+
+    <string name="clear_editor">エディタを消去</string>
+    <string name="about">このアプリについて</string>
+    <string name="undo">取り消す</string>
+    <string name="redo">やり直す</string>
+    <string name="indent">インデントを増やす</string>
+    <string name="outdent">インデントを減らす</string>
+    <string name="menu">メニュー</string>
+    <string name="open_menu">メニューを開く</string>
+    <string name="copy">コピー</string>
+    <string name="paste">ペースト</string>
+    <string name="recent_notes">最近のメモ</string>
+    <string name="no_recent_notes">最近のメモはありません。</string>
+    <string name="restore_note_label">メモを復元：%1$s、保存日時：%2$s</string>
+    <string name="restore_this_note">このメモを復元</string>
+    <string name="share">共有</string>
+    <string name="share_text">テキストを共有</string>
+    <string name="report_an_issue">問題を報告</string>
+    <string name="website">ウェブサイト</string>
+    <string name="editor_cleared">エディタを消去しました</string>
+
+</resources>

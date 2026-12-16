@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Foglietto - "ta" copy: the same 19 keys as values/strings.xml (pinned by StringInventoryTest).
+    Shared keys carry the iosApp/iosApp/Localizable.xcstrings values.
+-->
+<resources>
+
+    <string name="clear_editor">திருத்தியை அழி</string>
+    <string name="about">அறிமுகம்</string>
+    <string name="undo">செயல்தவிர்</string>
+    <string name="redo">மீண்டும் செய்</string>
+    <string name="indent">உள்தள்ளலை அதிகரி</string>
+    <string name="outdent">உள்தள்ளலைக் குறை</string>
+    <string name="menu">பட்டி</string>
+    <string name="open_menu">பட்டியைத் திற</string>
+    <string name="copy">நகலெடு</string>
+    <string name="paste">ஒட்டு</string>
+    <string name="recent_notes">சமீபத்திய குறிப்புகள்</string>
+    <string name="no_recent_notes">சமீபத்திய குறிப்புகள் இல்லை.</string>
+    <string name="restore_note_label">குறிப்பை மீட்டெடு: %1$s, சேமித்த நேரம் %2$s</string>
+    <string name="restore_this_note">இந்தக் குறிப்பை மீட்டெடு</string>
+    <string name="share">பகிர்</string>
+    <string name="share_text">உரையைப் பகிர்</string>
+    <string name="report_an_issue">சிக்கலைப் புகாரளி</string>
+    <string name="website">இணையதளம்</string>
+    <string name="editor_cleared">திருத்தி அழிக்கப்பட்டது</string>
+
+</resources>

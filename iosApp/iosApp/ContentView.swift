@@ -37,6 +37,8 @@ struct ContentView: View {
                 menuVM: menuVM,
                 canUndo: coordinatorBox.canUndo,
                 onUndo: { [coordinatorBox] in coordinatorBox.coordinator?.undo() },
+                canRedo: coordinatorBox.canRedo,
+                onRedo: { [coordinatorBox] in coordinatorBox.coordinator?.redo() },
                 isKeyboardPresented: isKeyboardPresented,
                 onCloseKeyboard: { [coordinatorBox] in coordinatorBox.coordinator?.closeKeyboard() }
             ) {

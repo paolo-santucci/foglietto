@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Foglietto - "ro" copy: the same 19 keys as values/strings.xml (pinned by StringInventoryTest).
+    Shared keys carry the iosApp/iosApp/Localizable.xcstrings values.
+-->
+<resources>
+
+    <string name="clear_editor">Golește editorul</string>
+    <string name="about">Despre</string>
+    <string name="undo">Anulează</string>
+    <string name="redo">Refă</string>
+    <string name="indent">Mărește indentarea</string>
+    <string name="outdent">Micșorează indentarea</string>
+    <string name="menu">Meniu</string>
+    <string name="open_menu">Deschide meniul</string>
+    <string name="copy">Copiază</string>
+    <string name="paste">Lipește</string>
+    <string name="recent_notes">Notițe recente</string>
+    <string name="no_recent_notes">Nicio notiță recentă.</string>
+    <string name="restore_note_label">Restaurează notița: %1$s, salvată la %2$s</string>
+    <string name="restore_this_note">Restaurează această notiță</string>
+    <string name="share">Partajează</string>
+    <string name="share_text">Partajează textul</string>
+    <string name="report_an_issue">Raportează o problemă</string>
+    <string name="website">Site web</string>
+    <string name="editor_cleared">Editor golit</string>
+
+</resources>
