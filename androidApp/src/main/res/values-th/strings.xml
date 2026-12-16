@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Foglietto - "th" copy: the same 19 keys as values/strings.xml (pinned by StringInventoryTest).
+    Shared keys carry the iosApp/iosApp/Localizable.xcstrings values.
+-->
+<resources>
+
+    <string name="clear_editor">ล้างตัวแก้ไข</string>
+    <string name="about">เกี่ยวกับ</string>
+    <string name="undo">เลิกทำ</string>
+    <string name="redo">ทำซ้ำ</string>
+    <string name="indent">เพิ่มการเยื้อง</string>
+    <string name="outdent">ลดการเยื้อง</string>
+    <string name="menu">เมนู</string>
+    <string name="open_menu">เปิดเมนู</string>
+    <string name="copy">คัดลอก</string>
+    <string name="paste">วาง</string>
+    <string name="recent_notes">โน้ตล่าสุด</string>
+    <string name="no_recent_notes">ไม่มีโน้ตล่าสุด</string>
+    <string name="restore_note_label">กู้คืนโน้ต: %1$s บันทึกเมื่อ %2$s</string>
+    <string name="restore_this_note">กู้คืนโน้ตนี้</string>
+    <string name="share">แชร์</string>
+    <string name="share_text">แชร์ข้อความ</string>
+    <string name="report_an_issue">รายงานปัญหา</string>
+    <string name="website">เว็บไซต์</string>
+    <string name="editor_cleared">ล้างตัวแก้ไขแล้ว</string>
+
+</resources>

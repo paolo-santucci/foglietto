@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Foglietto - "hr" copy: the same 19 keys as values/strings.xml (pinned by StringInventoryTest).
+    Shared keys carry the iosApp/iosApp/Localizable.xcstrings values.
+-->
+<resources>
+
+    <string name="clear_editor">Očisti uređivač</string>
+    <string name="about">O aplikaciji</string>
+    <string name="undo">Poništi</string>
+    <string name="redo">Ponovi</string>
+    <string name="indent">Povećaj uvlaku</string>
+    <string name="outdent">Smanji uvlaku</string>
+    <string name="menu">Izbornik</string>
+    <string name="open_menu">Otvori izbornik</string>
+    <string name="copy">Kopiraj</string>
+    <string name="paste">Zalijepi</string>
+    <string name="recent_notes">Nedavne bilješke</string>
+    <string name="no_recent_notes">Nema nedavnih bilješki.</string>
+    <string name="restore_note_label">Vrati bilješku: %1$s, spremljena %2$s</string>
+    <string name="restore_this_note">Vrati ovu bilješku</string>
+    <string name="share">Podijeli</string>
+    <string name="share_text">Podijeli tekst</string>
+    <string name="report_an_issue">Prijavi problem</string>
+    <string name="website">Web-stranica</string>
+    <string name="editor_cleared">Uređivač je očišćen</string>
+
+</resources>

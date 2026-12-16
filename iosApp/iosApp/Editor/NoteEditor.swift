@@ -73,7 +73,7 @@ private func needsFontReconcile(_ textView: UITextView) -> Bool {
 ///
 /// `makeUIView` publishes the coordinator into `coordinatorBox.coordinator` (weak) so the
 /// toolbar closures can dispatch actions to it without UIKit coupling. `updateUIView` wires
-/// the undo-ability mirror onto `CoordinatorBox.canUndo`. Both are additive and
+/// the undo/redo-ability mirror onto `CoordinatorBox.canUndo`/`canRedo`. Both are additive and
 /// idempotent; font and text are reconciled on divergence only, so an update tick never
 /// clobbers in-session content when only the safe area changes (EC-12).
 ///
@@ -322,6 +322,14 @@ struct NoteEditor: UIViewRepresentable {
                 coordinatorBox?.canUndo = canUndo
             }
         }
+        context.coordinator.onRedoStateChange = { [weak coordinatorBox] canRedo in
+            // Same value guard and update-phase hop as the undo mirror above.
+            guard (coordinatorBox?.canRedo ?? false) != canRedo else { return }
+            DispatchQueue.main.async {
+                guard (coordinatorBox?.canRedo ?? false) != canRedo else { return }
+                coordinatorBox?.canRedo = canRedo
+            }
+        }
         context.coordinator.mirrorUndoState()
     }
 
@@ -357,7 +365,7 @@ struct NoteEditor: UIViewRepresentable {
     // MARK: - Coordinator
 
     /// `UITextViewDelegate` implementing the single pre-edit hook and the toolbar action
-    /// hooks, plus the undo-ability mirror that drives the Undo circle's visibility.
+    /// hooks, plus the undo/redo-ability mirror that drives the Undo and Redo circles' visibility.
     ///
     /// Decision table (top-down; first matching row wins):
     ///
@@ -372,8 +380,8 @@ struct NoteEditor: UIViewRepresentable {
     /// `shouldChangeTextIn`. `process` is computed from the pre-edit text and `range.location`.
     ///
     /// Action hooks dispatched by the bottom toolbar: `copyToPasteboard()`, `pasteAtCaret()`,
-    /// `closeKeyboard()`, `applyIndentResult(text:range:)`, `undo()`. The optional
-    /// `onUndoStateChange` callback is nil-safe when `textView` is nil.
+    /// `closeKeyboard()`, `applyIndentResult(text:range:)`, `undo()`, `redo()`. The optional
+    /// `onUndoStateChange`/`onRedoStateChange` callbacks are nil-safe when `textView` is nil.
     final class Coordinator: NSObject, UITextViewDelegate {
 
         // MARK: Properties
@@ -390,6 +398,9 @@ struct NoteEditor: UIViewRepresentable {
         /// renders only when there is something to undo.
         var onUndoStateChange: ((Bool) -> Void)?
 
+        /// Redo counterpart of `onUndoStateChange`, wired to `CoordinatorBox.canRedo`.
+        var onRedoStateChange: ((Bool) -> Void)?
+
         // MARK: Init
 
         init(viewModel: NoteViewModel) {
@@ -403,6 +414,10 @@ struct NoteEditor: UIViewRepresentable {
                 // restored or seeded note would render at the flat default leading for
                 // the rest of the session. Re-apply them to the new content.
                 applyEditorTextAttributes(to: textView)
+                // Recorded ranges point into the replaced text; undoing or redoing one
+                // would edit the wrong characters or raise NSRangeException.
+                textView.undoManager?.removeAllActions()
+                mirrorUndoState()
             }
             guard populationRevision != viewModel.populationRevision else { return }
             populationRevision = viewModel.populationRevision
@@ -592,15 +607,26 @@ struct NoteEditor: UIViewRepresentable {
             (tv as? NoteTextView)?.clampIdleOffset()
         }
 
-        /// Re-derive the undoability state off the live text view and report it
-        /// through `onUndoStateChange` (the Undo circle's visibility mirror).
-        /// A detached view reports `false` — there is nothing to undo once the
+        /// Re-apply the last undone edit and mirror the resulting buffer back into the
+        /// view model; the counterpart of `undo()`. No-op after teardown (EC-13).
+        func redo() {
+            guard let tv = textView else { return }
+            tv.undoManager?.redo()
+            viewModel.updateText(tv.text ?? "")
+            mirrorUndoState()
+            (tv as? NoteTextView)?.clampIdleOffset()
+        }
+
+        /// Re-derive the undo/redo state off the live text view and report it through
+        /// `onUndoStateChange` and `onRedoStateChange` (the circles' visibility mirror).
+        /// A detached view reports `false` — there is nothing to undo or redo once the
         /// surface is gone (EC-13). Internal (not private): `updateUIView` of the
         /// enclosing representable drives the initial sync through this method,
         /// and nested-type privacy would make it inaccessible there.
         func mirrorUndoState() {
-            let canUndo = textView?.undoManager?.canUndo ?? false
-            onUndoStateChange?(canUndo)
+            let undoManager = textView?.undoManager
+            onUndoStateChange?(undoManager?.canUndo ?? false)
+            onRedoStateChange?(undoManager?.canRedo ?? false)
         }
 
         // MARK: UITextViewDelegate — the single pre-edit hook (FR-02)
@@ -641,6 +667,8 @@ struct NoteEditor: UIViewRepresentable {
                     if viewModel.text != textView.text {
                         viewModel.updateText(textView.text ?? "")
                     }
+                    // Read after the undo group closed: a new edit discards the redo stack.
+                    mirrorUndoState()
 
                     return false
                 }

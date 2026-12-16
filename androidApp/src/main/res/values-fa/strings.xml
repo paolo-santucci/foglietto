@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Foglietto - "fa" copy: the same 19 keys as values/strings.xml (pinned by StringInventoryTest).
+    Shared keys carry the iosApp/iosApp/Localizable.xcstrings values.
+-->
+<resources>
+
+    <string name="clear_editor">پاک کردن ویرایشگر</string>
+    <string name="about">درباره</string>
+    <string name="undo">واگرد</string>
+    <string name="redo">انجام دوباره</string>
+    <string name="indent">افزایش تورفتگی</string>
+    <string name="outdent">کاهش تورفتگی</string>
+    <string name="menu">منو</string>
+    <string name="open_menu">باز کردن منو</string>
+    <string name="copy">کپی</string>
+    <string name="paste">چسباندن</string>
+    <string name="recent_notes">یادداشت‌های اخیر</string>
+    <string name="no_recent_notes">یادداشت اخیری وجود ندارد.</string>
+    <string name="restore_note_label">بازیابی یادداشت: %1$s، ذخیره‌شده در %2$s</string>
+    <string name="restore_this_note">بازیابی این یادداشت</string>
+    <string name="share">اشتراک‌گذاری</string>
+    <string name="share_text">اشتراک‌گذاری متن</string>
+    <string name="report_an_issue">گزارش مشکل</string>
+    <string name="website">وب‌سایت</string>
+    <string name="editor_cleared">ویرایشگر پاک شد</string>
+
+</resources>

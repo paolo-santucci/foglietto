@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Foglietto - "ca" copy: the same 19 keys as values/strings.xml (pinned by StringInventoryTest).
+    Shared keys carry the iosApp/iosApp/Localizable.xcstrings values.
+-->
+<resources>
+
+    <string name="clear_editor">Buida l’editor</string>
+    <string name="about">Quant a</string>
+    <string name="undo">Desfés</string>
+    <string name="redo">Refés</string>
+    <string name="indent">Augmenta el sagnat</string>
+    <string name="outdent">Redueix el sagnat</string>
+    <string name="menu">Menú</string>
+    <string name="open_menu">Obre el menú</string>
+    <string name="copy">Copia</string>
+    <string name="paste">Enganxa</string>
+    <string name="recent_notes">Notes recents</string>
+    <string name="no_recent_notes">No hi ha notes recents.</string>
+    <string name="restore_note_label">Restaura la nota: %1$s, desada el %2$s</string>
+    <string name="restore_this_note">Restaura aquesta nota</string>
+    <string name="share">Comparteix</string>
+    <string name="share_text">Comparteix el text</string>
+    <string name="report_an_issue">Informa d’un problema</string>
+    <string name="website">Lloc web</string>
+    <string name="editor_cleared">S’ha buidat l’editor</string>
+
+</resources>

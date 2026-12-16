@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Foglietto - "ko" copy: the same 19 keys as values/strings.xml (pinned by StringInventoryTest).
+    Shared keys carry the iosApp/iosApp/Localizable.xcstrings values.
+-->
+<resources>
+
+    <string name="clear_editor">편집기 지우기</string>
+    <string name="about">정보</string>
+    <string name="undo">실행 취소</string>
+    <string name="redo">다시 실행</string>
+    <string name="indent">들여쓰기</string>
+    <string name="outdent">내어쓰기</string>
+    <string name="menu">메뉴</string>
+    <string name="open_menu">메뉴 열기</string>
+    <string name="copy">복사</string>
+    <string name="paste">붙여넣기</string>
+    <string name="recent_notes">최근 메모</string>
+    <string name="no_recent_notes">최근 메모가 없습니다.</string>
+    <string name="restore_note_label">메모 복원: %1$s, 저장 일시: %2$s</string>
+    <string name="restore_this_note">이 메모 복원</string>
+    <string name="share">공유</string>
+    <string name="share_text">텍스트 공유</string>
+    <string name="report_an_issue">문제 신고</string>
+    <string name="website">웹사이트</string>
+    <string name="editor_cleared">편집기를 지웠습니다</string>
+
+</resources>

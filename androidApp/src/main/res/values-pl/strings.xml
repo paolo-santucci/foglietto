@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Foglietto - "pl" copy: the same 19 keys as values/strings.xml (pinned by StringInventoryTest).
+    Shared keys carry the iosApp/iosApp/Localizable.xcstrings values.
+-->
+<resources>
+
+    <string name="clear_editor">Wyczyść edytor</string>
+    <string name="about">O aplikacji</string>
+    <string name="undo">Cofnij</string>
+    <string name="redo">Ponów</string>
+    <string name="indent">Zwiększ wcięcie</string>
+    <string name="outdent">Zmniejsz wcięcie</string>
+    <string name="menu">Menu</string>
+    <string name="open_menu">Otwórz menu</string>
+    <string name="copy">Kopiuj</string>
+    <string name="paste">Wklej</string>
+    <string name="recent_notes">Ostatnie notatki</string>
+    <string name="no_recent_notes">Brak ostatnich notatek.</string>
+    <string name="restore_note_label">Przywróć notatkę: %1$s, zapisano %2$s</string>
+    <string name="restore_this_note">Przywróć tę notatkę</string>
+    <string name="share">Udostępnij</string>
+    <string name="share_text">Udostępnij tekst</string>
+    <string name="report_an_issue">Zgłoś problem</string>
+    <string name="website">Witryna</string>
+    <string name="editor_cleared">Edytor wyczyszczony</string>
+
+</resources>

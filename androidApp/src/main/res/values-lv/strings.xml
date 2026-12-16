@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Foglietto - "lv" copy: the same 19 keys as values/strings.xml (pinned by StringInventoryTest).
+    Shared keys carry the iosApp/iosApp/Localizable.xcstrings values.
+-->
+<resources>
+
+    <string name="clear_editor">Notīrīt redaktoru</string>
+    <string name="about">Par lietotni</string>
+    <string name="undo">Atsaukt</string>
+    <string name="redo">Atkārtot</string>
+    <string name="indent">Palielināt atkāpi</string>
+    <string name="outdent">Samazināt atkāpi</string>
+    <string name="menu">Izvēlne</string>
+    <string name="open_menu">Atvērt izvēlni</string>
+    <string name="copy">Kopēt</string>
+    <string name="paste">Ielīmēt</string>
+    <string name="recent_notes">Nesenās piezīmes</string>
+    <string name="no_recent_notes">Nav nesenu piezīmju.</string>
+    <string name="restore_note_label">Atjaunot piezīmi: %1$s, saglabāta %2$s</string>
+    <string name="restore_this_note">Atjaunot šo piezīmi</string>
+    <string name="share">Kopīgot</string>
+    <string name="share_text">Kopīgot tekstu</string>
+    <string name="report_an_issue">Ziņot par problēmu</string>
+    <string name="website">Tīmekļa vietne</string>
+    <string name="editor_cleared">Redaktors notīrīts</string>
+
+</resources>

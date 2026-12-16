@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Foglietto - "is" copy: the same 19 keys as values/strings.xml (pinned by StringInventoryTest).
+    Shared keys carry the iosApp/iosApp/Localizable.xcstrings values.
+-->
+<resources>
+
+    <string name="clear_editor">Hreinsa ritilinn</string>
+    <string name="about">Um</string>
+    <string name="undo">Afturkalla</string>
+    <string name="redo">Endurtaka</string>
+    <string name="indent">Auka inndrátt</string>
+    <string name="outdent">Minnka inndrátt</string>
+    <string name="menu">Valmynd</string>
+    <string name="open_menu">Opna valmynd</string>
+    <string name="copy">Afrita</string>
+    <string name="paste">Líma</string>
+    <string name="recent_notes">Nýlegar glósur</string>
+    <string name="no_recent_notes">Engar nýlegar glósur.</string>
+    <string name="restore_note_label">Endurheimta glósu: %1$s, vistuð %2$s</string>
+    <string name="restore_this_note">Endurheimta þessa glósu</string>
+    <string name="share">Deila</string>
+    <string name="share_text">Deila texta</string>
+    <string name="report_an_issue">Tilkynna vandamál</string>
+    <string name="website">Vefsvæði</string>
+    <string name="editor_cleared">Ritillinn var hreinsaður</string>
+
+</resources>

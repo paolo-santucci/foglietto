@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Foglietto - "sw" copy: the same 19 keys as values/strings.xml (pinned by StringInventoryTest).
+    Shared keys carry the iosApp/iosApp/Localizable.xcstrings values.
+-->
+<resources>
+
+    <string name="clear_editor">Futa kihariri</string>
+    <string name="about">Kuhusu</string>
+    <string name="undo">Tendua</string>
+    <string name="redo">Fanya upya</string>
+    <string name="indent">Ongeza ujongezaji</string>
+    <string name="outdent">Punguza ujongezaji</string>
+    <string name="menu">Menyu</string>
+    <string name="open_menu">Fungua menyu</string>
+    <string name="copy">Nakili</string>
+    <string name="paste">Bandika</string>
+    <string name="recent_notes">Madokezo ya hivi karibuni</string>
+    <string name="no_recent_notes">Hakuna madokezo ya hivi karibuni.</string>
+    <string name="restore_note_label">Rejesha dokezo: %1$s, lilihifadhiwa %2$s</string>
+    <string name="restore_this_note">Rejesha dokezo hili</string>
+    <string name="share">Shiriki</string>
+    <string name="share_text">Shiriki maandishi</string>
+    <string name="report_an_issue">Ripoti tatizo</string>
+    <string name="website">Tovuti</string>
+    <string name="editor_cleared">Kihariri kimefutwa</string>
+
+</resources>

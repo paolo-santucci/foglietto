@@ -2,7 +2,8 @@
 <!--
     Foglietto — default (English) copy, OQ-21 pinned inventory (FR-36, NFR-06).
 
-    Exactly 19 keys, mirrored 1:1 by values-it/strings.xml and pinned by StringInventoryTest.
+    Exactly 19 keys, mirrored 1:1 by every values-<qualifier>/strings.xml (one per language of the
+    iOS String Catalog) and pinned by StringInventoryTest.
     The two Android-only keys are `redo` and `editor_cleared`; the remaining 17 are the
     Localizable.xcstrings keys, including `copy` and `paste` — the bottom bar's Copy/Paste
     controls need labels on Android, where iOS relies on the toolbar's own accessibility labels.

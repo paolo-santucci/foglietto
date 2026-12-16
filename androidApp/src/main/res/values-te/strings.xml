@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Foglietto - "te" copy: the same 19 keys as values/strings.xml (pinned by StringInventoryTest).
+    Shared keys carry the iosApp/iosApp/Localizable.xcstrings values.
+-->
+<resources>
+
+    <string name="clear_editor">ఎడిటర్‌ను క్లియర్ చేయండి</string>
+    <string name="about">గురించి</string>
+    <string name="undo">చర్యరద్దు</string>
+    <string name="redo">మళ్లీ చేయండి</string>
+    <string name="indent">ఇండెంట్ పెంచండి</string>
+    <string name="outdent">ఇండెంట్ తగ్గించండి</string>
+    <string name="menu">మెనూ</string>
+    <string name="open_menu">మెనూ తెరవండి</string>
+    <string name="copy">కాపీ చేయండి</string>
+    <string name="paste">పేస్ట్ చేయండి</string>
+    <string name="recent_notes">ఇటీవలి గమనికలు</string>
+    <string name="no_recent_notes">ఇటీవలి గమనికలు లేవు.</string>
+    <string name="restore_note_label">గమనికను పునరుద్ధరించండి: %1$s, సేవ్ చేసిన సమయం %2$s</string>
+    <string name="restore_this_note">ఈ గమనికను పునరుద్ధరించండి</string>
+    <string name="share">షేర్ చేయండి</string>
+    <string name="share_text">వచనాన్ని షేర్ చేయండి</string>
+    <string name="report_an_issue">సమస్యను నివేదించండి</string>
+    <string name="website">వెబ్‌సైట్</string>
+    <string name="editor_cleared">ఎడిటర్ క్లియర్ చేయబడింది</string>
+
+</resources>

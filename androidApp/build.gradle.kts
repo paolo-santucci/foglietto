@@ -89,6 +89,12 @@ android {
         }
     }
 
+    // Declares the translated languages (the system's per-app language list and the bundle): AGP
+    // builds the LocaleConfig from the values-* directories and res/resources.properties.
+    androidResources {
+        generateLocaleConfig = true
+    }
+
     buildFeatures {
         compose = true
     }
@@ -140,6 +146,10 @@ dependencies {
 // degradation is announced loudly (the full matrix must execute on a JDK 21 host — CI). This
 // mirrors the identical guard in `shared/build.gradle.kts` (TASK-02's logged deviation).
 tasks.withType<Test>().configureEach {
+    // StringInventoryTest compares the Android locales with the iOS catalog's.
+    inputs.file(rootProject.file("iosApp/iosApp/Localizable.xcstrings"))
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+
     if (JavaVersion.current() < JavaVersion.VERSION_21) {
         logger.warn(
             "$name: Robolectric API 36 sandboxes require Java 21 — running the API 26 leg only on " +

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Foglietto - "id" copy: the same 19 keys as values/strings.xml (pinned by StringInventoryTest).
+    Shared keys carry the iosApp/iosApp/Localizable.xcstrings values.
+-->
+<resources>
+
+    <string name="clear_editor">Kosongkan editor</string>
+    <string name="about">Tentang</string>
+    <string name="undo">Urungkan</string>
+    <string name="redo">Ulangi</string>
+    <string name="indent">Tambah inden</string>
+    <string name="outdent">Kurangi inden</string>
+    <string name="menu">Menu</string>
+    <string name="open_menu">Buka menu</string>
+    <string name="copy">Salin</string>
+    <string name="paste">Tempel</string>
+    <string name="recent_notes">Catatan terbaru</string>
+    <string name="no_recent_notes">Tidak ada catatan terbaru.</string>
+    <string name="restore_note_label">Pulihkan catatan: %1$s, disimpan %2$s</string>
+    <string name="restore_this_note">Pulihkan catatan ini</string>
+    <string name="share">Bagikan</string>
+    <string name="share_text">Bagikan teks</string>
+    <string name="report_an_issue">Laporkan masalah</string>
+    <string name="website">Situs web</string>
+    <string name="editor_cleared">Editor dikosongkan</string>
+
+</resources>

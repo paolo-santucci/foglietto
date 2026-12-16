@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Foglietto - "el" copy: the same 19 keys as values/strings.xml (pinned by StringInventoryTest).
+    Shared keys carry the iosApp/iosApp/Localizable.xcstrings values.
+-->
+<resources>
+
+    <string name="clear_editor">Εκκαθάριση προγράμματος επεξεργασίας</string>
+    <string name="about">Πληροφορίες</string>
+    <string name="undo">Αναίρεση</string>
+    <string name="redo">Επανάληψη</string>
+    <string name="indent">Αύξηση εσοχής</string>
+    <string name="outdent">Μείωση εσοχής</string>
+    <string name="menu">Μενού</string>
+    <string name="open_menu">Άνοιγμα μενού</string>
+    <string name="copy">Αντιγραφή</string>
+    <string name="paste">Επικόλληση</string>
+    <string name="recent_notes">Πρόσφατες σημειώσεις</string>
+    <string name="no_recent_notes">Δεν υπάρχουν πρόσφατες σημειώσεις.</string>
+    <string name="restore_note_label">Επαναφορά σημείωσης: %1$s, αποθηκεύτηκε %2$s</string>
+    <string name="restore_this_note">Επαναφορά αυτής της σημείωσης</string>
+    <string name="share">Κοινοποίηση</string>
+    <string name="share_text">Κοινοποίηση κειμένου</string>
+    <string name="report_an_issue">Αναφορά προβλήματος</string>
+    <string name="website">Ιστότοπος</string>
+    <string name="editor_cleared">Το πρόγραμμα επεξεργασίας εκκαθαρίστηκε</string>
+
+</resources>

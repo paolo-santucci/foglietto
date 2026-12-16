@@ -10,18 +10,18 @@ import org.w3c.dom.Element
 /**
  * Tier A string-resource inventory — plain JVM XML parse, no Robolectric (FR-36, NFR-06, OQ-21).
  *
- * Pins the 19-key copy contract shared by the English default file and the Italian
- * `values-it` translation:
- *  - both locales expose the identical key set (a key missing from one locale is a
- *    user-visible regression on that locale);
- *  - the set is *exactly* the 19 keys enumerated in the plan (0 missing, 0 extra), so an
- *    accidentally re-added dropped key (hide-keyboard, find) or an `app_name` sneaking in is
+ * Pins the 19-key copy contract for the English default file and every `values-<qualifier>`
+ * translation:
+ *  - the translated locales are *exactly* the ones of the iOS String Catalog, so a language added
+ *    to one app and forgotten in the other fails here;
+ *  - every locale declares *exactly* the 19 keys enumerated in the plan (0 missing, 0 extra), so
+ *    an accidentally re-added dropped key (hide-keyboard, find) or an `app_name` sneaking in is
  *    caught here rather than in review;
  *  - no value is empty or whitespace-only — an empty translation renders as a blank button;
- *  - `restore_note_label` keeps both positional placeholders in *both* locales, because the
- *    recovery row passes preview + saved-at subtitle through it.
+ *  - every value keeps the positional placeholders of the default one (`restore_note_label`
+ *    passes preview + saved-at subtitle through them).
  *
- * `copy` and `paste` are the bottom bar's two new accessible names (Copy/Paste), so the count is
+ * `copy` and `paste` are the bottom bar's two accessible names (Copy/Paste), so the count is
  * what changes when that bar gains or loses an icon-only control.
  *
  * The working directory of this test is the `androidApp/` module, but the repo root is also
@@ -29,69 +29,65 @@ import org.w3c.dom.Element
  */
 class StringInventoryTest {
 
-    private val defaultLocale: Map<String, String> by lazy { readStrings("values") }
-    private val italianLocale: Map<String, String> by lazy { readStrings("values-it") }
+    private val resDirectory: File by lazy { locate("androidApp/src/main/res") }
 
-    @Test
-    fun `both locales expose the identical key set`() {
-        assertEquals(
-            "values/strings.xml and values-it/strings.xml must declare the same keys; " +
-                "missing in values-it = ${PINNED_KEYS - italianLocale.keys}, " +
-                "missing in values = ${PINNED_KEYS - defaultLocale.keys}, " +
-                "only in values-it = ${italianLocale.keys - defaultLocale.keys}, " +
-                "only in values = ${defaultLocale.keys - italianLocale.keys}",
-            defaultLocale.keys,
-            italianLocale.keys,
-        )
+    /** Every `values*` directory that carries a strings file, keyed by directory name. */
+    private val locales: Map<String, Map<String, String>> by lazy {
+        resDirectory.listFiles().orEmpty()
+            .filter { it.name.startsWith("values") && File(it, "strings.xml").isFile }
+            .associate { it.name to readStrings(File(it, "strings.xml")) }
     }
 
     @Test
-    fun `the key set is exactly the pinned 19`() {
-        assertEquals(
-            "The default locale must declare exactly the pinned 19 keys; " +
-                "missing = ${PINNED_KEYS - defaultLocale.keys}, " +
-                "extra = ${defaultLocale.keys - PINNED_KEYS}",
-            PINNED_KEYS,
-            defaultLocale.keys,
-        )
-        assertEquals(
-            "The Italian locale must declare exactly the pinned 19 keys; " +
-                "missing = ${PINNED_KEYS - italianLocale.keys}, " +
-                "extra = ${italianLocale.keys - PINNED_KEYS}",
-            PINNED_KEYS,
-            italianLocale.keys,
-        )
+    fun `the translated locales are exactly those of the iOS catalog`() {
+        val catalog = locate("iosApp/iosApp/Localizable.xcstrings").readText()
+        val expected = CATALOG_LOCALE.findAll(catalog)
+            .map { valuesDirectoryFor(it.groupValues[1]) }
+            .toSortedSet()
+
+        assertEquals(expected, locales.keys.toSortedSet())
     }
 
     @Test
-    fun `no value is empty and the restore label keeps both placeholders`() {
-        for ((locale, values) in mapOf("values" to defaultLocale, "values-it" to italianLocale)) {
-            values.forEach { (key, value) ->
-                assertTrue(
-                    "`$key` in $locale/strings.xml is empty or whitespace-only.",
-                    value.trim().isNotEmpty(),
-                )
-            }
-
-            val label = values.getValue("restore_note_label")
-            assertTrue(
-                "`restore_note_label` in $locale/strings.xml must keep the %1\$s placeholder: \"$label\"",
-                label.contains("%1\$s"),
-            )
-            assertTrue(
-                "`restore_note_label` in $locale/strings.xml must keep the %2\$s placeholder: \"$label\"",
-                label.contains("%2\$s"),
-            )
+    fun `every locale declares exactly the pinned 19 keys`() {
+        for ((directory, values) in locales) {
+            assertEquals("$directory/strings.xml", PINNED_KEYS, values.keys)
         }
     }
 
-    private fun readStrings(directory: String): Map<String, String> {
-        val file = listOf(
-            File("src/main/res/$directory/strings.xml"),
-            File("androidApp/src/main/res/$directory/strings.xml"),
-        ).firstOrNull { it.isFile }
-            ?: error("$directory/strings.xml not found from ${File(".").absolutePath}")
+    @Test
+    fun `no value is empty and every placeholder is kept`() {
+        val defaults = locales.getValue("values")
+        for ((directory, values) in locales) {
+            values.forEach { (key, value) ->
+                assertTrue("`$key` in $directory is empty.", value.trim().isNotEmpty())
+                assertEquals(
+                    "`$key` in $directory must keep the default placeholders: \"$value\"",
+                    placeholders(defaults.getValue(key)),
+                    placeholders(value),
+                )
+            }
+        }
+    }
 
+    private fun placeholders(value: String): List<String> =
+        PLACEHOLDER.findAll(value).map { it.value }.sorted().toList()
+
+    /** Android resource directory for an iOS catalog language tag. */
+    private fun valuesDirectoryFor(tag: String): String {
+        if (tag == "en") return "values"
+        val parts = tag.split("-")
+        val language = LEGACY_LANGUAGE_CODES[parts[0]] ?: parts[0]
+        val subtag = parts.getOrNull(1) ?: return "values-$language"
+        val isScript = subtag.length == 4
+        return if (isScript) "values-b+$language+$subtag" else "values-$language-r$subtag"
+    }
+
+    private fun locate(path: String): File =
+        listOf(File(path), File("..", path)).firstOrNull { it.exists() }
+            ?: error("$path not found from ${File(".").absolutePath}")
+
+    private fun readStrings(file: File): Map<String, String> {
         val document = DocumentBuilderFactory.newInstance()
             .apply { isNamespaceAware = false }
             .newDocumentBuilder()
@@ -107,6 +103,13 @@ class StringInventoryTest {
     }
 
     private companion object {
+        /** A language entry of the catalog: its tag directly wraps a `stringUnit`. */
+        val CATALOG_LOCALE = Regex(""""([A-Za-z-]+)"\s*:\s*\{\s*"stringUnit"""")
+        val PLACEHOLDER = Regex("""%\d+\$[sd]""")
+
+        /** Android resource qualifiers keep the pre-ISO-639 codes for these languages. */
+        val LEGACY_LANGUAGE_CODES = mapOf("he" to "iw", "id" to "in")
+
         /** OQ-21, pinned literally: 17 retained iOS keys + the two Android-only keys. */
         val PINNED_KEYS: Set<String> = setOf(
             "clear_editor",

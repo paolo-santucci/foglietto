@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Foglietto - "nl" copy: the same 19 keys as values/strings.xml (pinned by StringInventoryTest).
+    Shared keys carry the iosApp/iosApp/Localizable.xcstrings values.
+-->
+<resources>
+
+    <string name="clear_editor">Editor wissen</string>
+    <string name="about">Over</string>
+    <string name="undo">Herstel</string>
+    <string name="redo">Opnieuw</string>
+    <string name="indent">Inspringen</string>
+    <string name="outdent">Uitspringen</string>
+    <string name="menu">Menu</string>
+    <string name="open_menu">Menu openen</string>
+    <string name="copy">Kopiëren</string>
+    <string name="paste">Plakken</string>
+    <string name="recent_notes">Recente notities</string>
+    <string name="no_recent_notes">Geen recente notities.</string>
+    <string name="restore_note_label">Notitie herstellen: %1$s, opgeslagen op %2$s</string>
+    <string name="restore_this_note">Deze notitie herstellen</string>
+    <string name="share">Delen</string>
+    <string name="share_text">Tekst delen</string>
+    <string name="report_an_issue">Probleem melden</string>
+    <string name="website">Website</string>
+    <string name="editor_cleared">Editor gewist</string>
+
+</resources>

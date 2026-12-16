@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Foglietto - "cs" copy: the same 19 keys as values/strings.xml (pinned by StringInventoryTest).
+    Shared keys carry the iosApp/iosApp/Localizable.xcstrings values.
+-->
+<resources>
+
+    <string name="clear_editor">Vymazat editor</string>
+    <string name="about">O aplikaci</string>
+    <string name="undo">Zpět</string>
+    <string name="redo">Znovu</string>
+    <string name="indent">Zvětšit odsazení</string>
+    <string name="outdent">Zmenšit odsazení</string>
+    <string name="menu">Nabídka</string>
+    <string name="open_menu">Otevřít nabídku</string>
+    <string name="copy">Kopírovat</string>
+    <string name="paste">Vložit</string>
+    <string name="recent_notes">Nedávné poznámky</string>
+    <string name="no_recent_notes">Žádné nedávné poznámky.</string>
+    <string name="restore_note_label">Obnovit poznámku: %1$s, uloženo %2$s</string>
+    <string name="restore_this_note">Obnovit tuto poznámku</string>
+    <string name="share">Sdílet</string>
+    <string name="share_text">Sdílet text</string>
+    <string name="report_an_issue">Nahlásit problém</string>
+    <string name="website">Web</string>
+    <string name="editor_cleared">Editor vymazán</string>
+
+</resources>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Foglietto - "et" copy: the same 19 keys as values/strings.xml (pinned by StringInventoryTest).
+    Shared keys carry the iosApp/iosApp/Localizable.xcstrings values.
+-->
+<resources>
+
+    <string name="clear_editor">Tühjenda redaktor</string>
+    <string name="about">Teave</string>
+    <string name="undo">Võta tagasi</string>
+    <string name="redo">Tee uuesti</string>
+    <string name="indent">Suurenda taanet</string>
+    <string name="outdent">Vähenda taanet</string>
+    <string name="menu">Menüü</string>
+    <string name="open_menu">Ava menüü</string>
+    <string name="copy">Kopeeri</string>
+    <string name="paste">Kleebi</string>
+    <string name="recent_notes">Hiljutised märkmed</string>
+    <string name="no_recent_notes">Hiljutisi märkmeid pole.</string>
+    <string name="restore_note_label">Taasta märge: %1$s, salvestatud %2$s</string>
+    <string name="restore_this_note">Taasta see märge</string>
+    <string name="share">Jaga</string>
+    <string name="share_text">Jaga teksti</string>
+    <string name="report_an_issue">Teata probleemist</string>
+    <string name="website">Veebisait</string>
+    <string name="editor_cleared">Redaktor tühjendatud</string>
+
+</resources>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Foglietto - "bn" copy: the same 19 keys as values/strings.xml (pinned by StringInventoryTest).
+    Shared keys carry the iosApp/iosApp/Localizable.xcstrings values.
+-->
+<resources>
+
+    <string name="clear_editor">এডিটর খালি করুন</string>
+    <string name="about">সম্পর্কে</string>
+    <string name="undo">পূর্বাবস্থায় ফেরান</string>
+    <string name="redo">পুনরায় করুন</string>
+    <string name="indent">ইন্ডেন্ট বাড়ান</string>
+    <string name="outdent">ইন্ডেন্ট কমান</string>
+    <string name="menu">মেনু</string>
+    <string name="open_menu">মেনু খুলুন</string>
+    <string name="copy">কপি করুন</string>
+    <string name="paste">পেস্ট করুন</string>
+    <string name="recent_notes">সাম্প্রতিক নোট</string>
+    <string name="no_recent_notes">কোনো সাম্প্রতিক নোট নেই।</string>
+    <string name="restore_note_label">নোট পুনরুদ্ধার করুন: %1$s, সংরক্ষিত %2$s</string>
+    <string name="restore_this_note">এই নোট পুনরুদ্ধার করুন</string>
+    <string name="share">শেয়ার করুন</string>
+    <string name="share_text">লেখা শেয়ার করুন</string>
+    <string name="report_an_issue">সমস্যা জানান</string>
+    <string name="website">ওয়েবসাইট</string>
+    <string name="editor_cleared">এডিটর খালি করা হয়েছে</string>
+
+</resources>

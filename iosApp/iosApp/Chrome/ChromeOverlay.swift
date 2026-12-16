@@ -7,6 +7,7 @@ import shared
 final class CoordinatorBox {
     weak var coordinator: NoteEditor.Coordinator?
     var canUndo = false
+    var canRedo = false
 }
 
 struct ChromeOverlay<Content: View>: UIViewControllerRepresentable {
@@ -14,6 +15,8 @@ struct ChromeOverlay<Content: View>: UIViewControllerRepresentable {
     let menuVM: MenuViewModel
     let canUndo: Bool
     let onUndo: () -> Void
+    var canRedo = false
+    var onRedo: () -> Void = {}
     var isKeyboardPresented = false
     var onCloseKeyboard: () -> Void = {}
     @ViewBuilder let content: () -> Content
@@ -28,15 +31,23 @@ struct ChromeOverlay<Content: View>: UIViewControllerRepresentable {
         navigation.view.tintColor = UIColor(named: "AccentColor")
         navigation.navigationBar.prefersLargeTitles = false
         context.coordinator.attach(to: navigation)
-        context.coordinator.update(text: text, menuVM: menuVM, canUndo: canUndo, onUndo: onUndo)
+        updateChrome(context.coordinator)
         context.coordinator.updateKeyboard(isPresented: isKeyboardPresented, onClose: onCloseKeyboard)
         return navigation
     }
 
     func updateUIViewController(_ navigation: UINavigationController, context: Context) {
         (navigation.viewControllers.first as? UIHostingController<Content>)?.rootView = content()
-        context.coordinator.update(text: text, menuVM: menuVM, canUndo: canUndo, onUndo: onUndo)
+        updateChrome(context.coordinator)
         context.coordinator.updateKeyboard(isPresented: isKeyboardPresented, onClose: onCloseKeyboard)
+    }
+
+    private func updateChrome(_ coordinator: ChromeBarCoordinator) {
+        coordinator.update(
+            text: text, menuVM: menuVM,
+            canUndo: canUndo, onUndo: onUndo,
+            canRedo: canRedo, onRedo: onRedo
+        )
     }
 
     static func dismantleUIViewController(_ navigation: UINavigationController, coordinator: ChromeBarCoordinator) {
@@ -51,6 +62,8 @@ final class ChromeBarCoordinator: NSObject, UIPopoverPresentationControllerDeleg
     private var menuVM: MenuViewModel?
     private var onUndo: () -> Void = {}
     private var showsUndo = false
+    private var onRedo: () -> Void = {}
+    private var showsRedo = false
     private var showsKeyboardDismissal = false
     private var onCloseKeyboard: () -> Void = {}
 
@@ -81,16 +94,24 @@ final class ChromeBarCoordinator: NSObject, UIPopoverPresentationControllerDeleg
         primaryAction: UIAction { [weak self] _ in self?.onUndo() }
     )
 
+    private lazy var redoItem = UIBarButtonItem(
+        title: String(localized: "Redo"),
+        image: UIImage(systemName: "arrow.uturn.forward"),
+        primaryAction: UIAction { [weak self] _ in self?.onRedo() }
+    )
+
     private lazy var shareMenuGroup = UIBarButtonItemGroup(
         barButtonItems: [shareItem, menuItem], representativeItem: nil
     )
     private lazy var undoGroup = UIBarButtonItemGroup(barButtonItems: [undoItem], representativeItem: nil)
+    private lazy var redoGroup = UIBarButtonItemGroup(barButtonItems: [redoItem], representativeItem: nil)
 
     func attach(to navigation: UINavigationController) {
         self.navigation = navigation
         shareItem.accessibilityLabel = String(localized: "Share")
         menuItem.accessibilityLabel = String(localized: "Menu")
         undoItem.accessibilityLabel = String(localized: "Undo")
+        redoItem.accessibilityLabel = String(localized: "Redo")
         shareItem.accessibilityHint = String(localized: "Share text")
         menuItem.accessibilityHint = String(localized: "Open menu")
         closeKeyboardItem.accessibilityLabel = String(localized: "Hide keyboard")
@@ -99,17 +120,26 @@ final class ChromeBarCoordinator: NSObject, UIPopoverPresentationControllerDeleg
         updateGroups()
     }
 
-    func update(text: String, menuVM: MenuViewModel, canUndo: Bool, onUndo: @escaping () -> Void) {
+    func update(
+        text: String,
+        menuVM: MenuViewModel,
+        canUndo: Bool,
+        onUndo: @escaping () -> Void,
+        canRedo: Bool = false,
+        onRedo: @escaping () -> Void = {}
+    ) {
         self.text = text
         if self.menuVM !== menuVM {
             self.menuVM = menuVM
             menuItem.menu = NativeEditorMenu.make(menuVM: menuVM)
         }
         self.onUndo = onUndo
+        self.onRedo = onRedo
         // Share enablement is the shared predicate — no local trim (FR-08 / FR-09).
         shareItem.isEnabled = ShareGateKt.canShare(text: text)
-        if showsUndo != canUndo {
+        if showsUndo != canUndo || showsRedo != canRedo {
             showsUndo = canUndo
+            showsRedo = canRedo
             updateGroups()
         }
     }
@@ -122,7 +152,11 @@ final class ChromeBarCoordinator: NSObject, UIPopoverPresentationControllerDeleg
     }
 
     private func updateGroups() {
-        var groups = showsUndo ? [undoGroup, shareMenuGroup] : [shareMenuGroup]
+        // Array order is leading to trailing on screen: Undo, Redo, Share/Menu, Hide keyboard.
+        var groups: [UIBarButtonItemGroup] = []
+        if showsUndo { groups.append(undoGroup) }
+        if showsRedo { groups.append(redoGroup) }
+        groups.append(shareMenuGroup)
         if showsKeyboardDismissal { groups.append(closeKeyboardGroup) }
         navigation?.viewControllers.first?.navigationItem.trailingItemGroups = groups
     }

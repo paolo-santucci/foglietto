@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Foglietto - "fil" copy: the same 19 keys as values/strings.xml (pinned by StringInventoryTest).
+    Shared keys carry the iosApp/iosApp/Localizable.xcstrings values.
+-->
+<resources>
+
+    <string name="clear_editor">I-clear ang editor</string>
+    <string name="about">Tungkol</string>
+    <string name="undo">I-undo</string>
+    <string name="redo">I-redo</string>
+    <string name="indent">Dagdagan ang indent</string>
+    <string name="outdent">Bawasan ang indent</string>
+    <string name="menu">Menu</string>
+    <string name="open_menu">Buksan ang menu</string>
+    <string name="copy">Kopyahin</string>
+    <string name="paste">I-paste</string>
+    <string name="recent_notes">Mga kamakailang tala</string>
+    <string name="no_recent_notes">Walang kamakailang tala.</string>
+    <string name="restore_note_label">Ibalik ang tala: %1$s, na-save noong %2$s</string>
+    <string name="restore_this_note">Ibalik ang talang ito</string>
+    <string name="share">Ibahagi</string>
+    <string name="share_text">Ibahagi ang teksto</string>
+    <string name="report_an_issue">Mag-ulat ng problema</string>
+    <string name="website">Website</string>
+    <string name="editor_cleared">Na-clear ang editor</string>
+
+</resources>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Foglietto - "nb" copy: the same 19 keys as values/strings.xml (pinned by StringInventoryTest).
+    Shared keys carry the iosApp/iosApp/Localizable.xcstrings values.
+-->
+<resources>
+
+    <string name="clear_editor">Tøm redigeringsfeltet</string>
+    <string name="about">Om</string>
+    <string name="undo">Angre</string>
+    <string name="redo">Gjør om</string>
+    <string name="indent">Øk innrykk</string>
+    <string name="outdent">Reduser innrykk</string>
+    <string name="menu">Meny</string>
+    <string name="open_menu">Åpne meny</string>
+    <string name="copy">Kopier</string>
+    <string name="paste">Lim inn</string>
+    <string name="recent_notes">Nylige notater</string>
+    <string name="no_recent_notes">Ingen nylige notater.</string>
+    <string name="restore_note_label">Gjenopprett notat: %1$s, lagret %2$s</string>
+    <string name="restore_this_note">Gjenopprett dette notatet</string>
+    <string name="share">Del</string>
+    <string name="share_text">Del tekst</string>
+    <string name="report_an_issue">Rapporter et problem</string>
+    <string name="website">Nettsted</string>
+    <string name="editor_cleared">Redigeringsfeltet er tømt</string>
+
+</resources>

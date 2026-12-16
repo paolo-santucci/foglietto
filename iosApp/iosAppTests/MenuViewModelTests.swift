@@ -159,6 +159,29 @@ final class ChromeBarCoordinatorTests: XCTestCase {
         XCTAssertTrue(root.navigationItem.trailingItemGroups[0].barButtonItems[1] === originalItems[1])
     }
 
+    func testRedoSitsBetweenUndoAndThePillOnlyWhenAvailable() throws {
+        let root = UIViewController()
+        let navigation = UINavigationController(rootViewController: root)
+        let coordinator = ChromeBarCoordinator()
+        coordinator.attach(to: navigation)
+        let menu = makeMenu()
+        func labels() -> [String?] {
+            root.navigationItem.trailingItemGroups.map { $0.barButtonItems.first?.accessibilityLabel }
+        }
+        let undo = String(localized: "Undo")
+        let redo = String(localized: "Redo")
+        let share = String(localized: "Share")
+
+        coordinator.update(text: "Note", menuVM: menu, canUndo: true, onUndo: {}, canRedo: true, onRedo: {})
+        XCTAssertEqual(labels(), [undo, redo, share])
+
+        coordinator.update(text: "Note", menuVM: menu, canUndo: false, onUndo: {}, canRedo: true, onRedo: {})
+        XCTAssertEqual(labels(), [redo, share])
+
+        coordinator.update(text: "Note", menuVM: menu, canUndo: true, onUndo: {}, canRedo: false, onRedo: {})
+        XCTAssertEqual(labels(), [undo, share])
+    }
+
     func testMenuRemainsPopoverInCompactWidth() {
         let coordinator = ChromeBarCoordinator()
         let presentation = UIPresentationController(

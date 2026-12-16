@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Foglietto - "eu" copy: the same 19 keys as values/strings.xml (pinned by StringInventoryTest).
+    Shared keys carry the iosApp/iosApp/Localizable.xcstrings values.
+-->
+<resources>
+
+    <string name="clear_editor">Garbitu editorea</string>
+    <string name="about">Honi buruz</string>
+    <string name="undo">Desegin</string>
+    <string name="redo">Berregin</string>
+    <string name="indent">Handitu koska</string>
+    <string name="outdent">Txikitu koska</string>
+    <string name="menu">Menua</string>
+    <string name="open_menu">Ireki menua</string>
+    <string name="copy">Kopiatu</string>
+    <string name="paste">Itsatsi</string>
+    <string name="recent_notes">Azken oharrak</string>
+    <string name="no_recent_notes">Ez dago azken oharrik.</string>
+    <string name="restore_note_label">Leheneratu oharra: %1$s, gordetze-data: %2$s</string>
+    <string name="restore_this_note">Leheneratu ohar hau</string>
+    <string name="share">Partekatu</string>
+    <string name="share_text">Partekatu testua</string>
+    <string name="report_an_issue">Eman arazo baten berri</string>
+    <string name="website">Webgunea</string>
+    <string name="editor_cleared">Editorea garbitu da</string>
+
+</resources>

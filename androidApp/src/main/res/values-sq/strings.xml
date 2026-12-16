@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Foglietto - "sq" copy: the same 19 keys as values/strings.xml (pinned by StringInventoryTest).
+    Shared keys carry the iosApp/iosApp/Localizable.xcstrings values.
+-->
+<resources>
+
+    <string name="clear_editor">Pastro redaktuesin</string>
+    <string name="about">Rreth</string>
+    <string name="undo">Zhbëj</string>
+    <string name="redo">Ribëj</string>
+    <string name="indent">Rrit kryeradhën</string>
+    <string name="outdent">Zvogëlo kryeradhën</string>
+    <string name="menu">Menyja</string>
+    <string name="open_menu">Hap menynë</string>
+    <string name="copy">Kopjo</string>
+    <string name="paste">Ngjit</string>
+    <string name="recent_notes">Shënimet e fundit</string>
+    <string name="no_recent_notes">Nuk ka shënime të fundit.</string>
+    <string name="restore_note_label">Rikthe shënimin: %1$s, ruajtur më %2$s</string>
+    <string name="restore_this_note">Rikthe këtë shënim</string>
+    <string name="share">Ndaj</string>
+    <string name="share_text">Ndaj tekstin</string>
+    <string name="report_an_issue">Raporto një problem</string>
+    <string name="website">Faqja e internetit</string>
+    <string name="editor_cleared">Redaktuesi u pastrua</string>
+
+</resources>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Foglietto - "fi" copy: the same 19 keys as values/strings.xml (pinned by StringInventoryTest).
+    Shared keys carry the iosApp/iosApp/Localizable.xcstrings values.
+-->
+<resources>
+
+    <string name="clear_editor">Tyhjennä editori</string>
+    <string name="about">Tietoja</string>
+    <string name="undo">Kumoa</string>
+    <string name="redo">Tee uudelleen</string>
+    <string name="indent">Lisää sisennystä</string>
+    <string name="outdent">Vähennä sisennystä</string>
+    <string name="menu">Valikko</string>
+    <string name="open_menu">Avaa valikko</string>
+    <string name="copy">Kopioi</string>
+    <string name="paste">Liitä</string>
+    <string name="recent_notes">Viimeisimmät muistiinpanot</string>
+    <string name="no_recent_notes">Ei viimeaikaisia muistiinpanoja.</string>
+    <string name="restore_note_label">Palauta muistiinpano: %1$s, tallennettu %2$s</string>
+    <string name="restore_this_note">Palauta tämä muistiinpano</string>
+    <string name="share">Jaa</string>
+    <string name="share_text">Jaa teksti</string>
+    <string name="report_an_issue">Ilmoita ongelmasta</string>
+    <string name="website">Verkkosivusto</string>
+    <string name="editor_cleared">Editori tyhjennetty</string>
+
+</resources>
