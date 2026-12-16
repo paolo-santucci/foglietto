@@ -25,7 +25,10 @@ final class LocalizationInventoryTests: XCTestCase {
 
     private static let catalogPath = "iosApp/iosApp/Localizable.xcstrings"
 
-    private static let infoPlistPath = "iosApp/iosApp/Info.plist"
+    private static let infoPlistPaths = [
+        "iosApp/iosApp/Info.plist",
+        "iosApp/ShareExtension/Info.plist"
+    ]
 
     /// The 21 `strings` keys of `iosApp/iosApp/Localizable.xcstrings`: 20 captured
     /// on 2026-11-15 (TASK-13) plus "Redo". Sorted for a stable diff.
@@ -99,22 +102,24 @@ final class LocalizationInventoryTests: XCTestCase {
             catalogLanguages.formUnion(localizations.keys)
         }
 
-        let plist = try XCTUnwrap(
-            try PropertyListSerialization.propertyList(
-                from: try Data(contentsOf: try repository.url(Self.infoPlistPath)),
-                format: nil
-            ) as? [String: Any]
-        )
-        let declared = try XCTUnwrap(
-            plist["CFBundleLocalizations"] as? [String],
-            "\(Self.infoPlistPath) must declare CFBundleLocalizations"
-        )
+        for path in Self.infoPlistPaths {
+            let plist = try XCTUnwrap(
+                try PropertyListSerialization.propertyList(
+                    from: try Data(contentsOf: try repository.url(path)),
+                    format: nil
+                ) as? [String: Any]
+            )
+            let declared = try XCTUnwrap(
+                plist["CFBundleLocalizations"] as? [String],
+                "\(path) must declare CFBundleLocalizations"
+            )
 
-        XCTAssertEqual(declared.count, Set(declared).count, "no language may be declared twice")
-        XCTAssertEqual(
-            declared.sorted(),
-            catalogLanguages.sorted(),
-            "\(Self.infoPlistPath) and \(Self.catalogPath) must list the same languages"
-        )
+            XCTAssertEqual(declared.count, Set(declared).count, "\(path): no language may be declared twice")
+            XCTAssertEqual(
+                declared.sorted(),
+                catalogLanguages.sorted(),
+                "\(path) and \(Self.catalogPath) must list the same languages"
+            )
+        }
     }
 }
