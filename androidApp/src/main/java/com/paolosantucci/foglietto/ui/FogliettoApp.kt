@@ -322,8 +322,8 @@ internal fun FogliettoShell(
  * a keystroke flips Clear.
  *
  * Copy and Paste resolve here rather than in the bar, so `EditorActionRow` stays a rendering layer
- * and knows nothing about `android.content`. Copy hands over the **whole buffer** (never the
- * selection) exactly as iOS does; Paste asks for the clipboard text and lets
+ * and knows nothing about `android.content`. Copy hands over the **selected text**, or the whole
+ * buffer when nothing is selected, exactly as iOS does; Paste asks for the clipboard text and lets
  * `EditorStateHolder.pasteAtCaret` decide — an empty clipboard is its no-op (EC-03).
  *
  * Undo, Redo and the ⋮ are not this band's: they are the top bar's tiles, wired in [TopBar].
@@ -337,7 +337,7 @@ private fun ActionDock(
 ) {
     EditorActionRow(
         canClear = editor.canClear,
-        onCopy = { clipboard.setText(editor.value.text) },
+        onCopy = { clipboard.setText(editor.copyText) },
         onPaste = { clipboard.getText()?.let { text -> editor.pasteAtCaret(text) } },
         onOutdent = { editor.outdent() },
         onIndent = { editor.indent() },

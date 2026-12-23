@@ -116,16 +116,12 @@ class FogliettoAppTest {
     }
 
     @Test
-    fun `copy hands the whole buffer to the clipboard, never the selection`() {
+    fun `copy hands the selected text (or the whole buffer) to the clipboard`() {
         val shell = appSources().single { it.contains("fun FogliettoShell(") }
 
         assertTrue(
-            "Copy is the whole buffer, exactly as iOS copies `viewModel.text`.",
-            shell.contains("clipboard.setText(editor.value.text)"),
-        )
-        assertFalse(
-            "Copy must never be gated on, or narrowed to, the selection.",
-            shell.contains("selection"),
+            "Copy resolves the selection-aware text through the holder.",
+            shell.contains("clipboard.setText(editor.copyText)"),
         )
     }
 
