@@ -110,6 +110,18 @@ class EditorStateHolder internal constructor(
     val shareEnabled: Boolean
         get() = canShare(value.text)
 
+    /**
+     * What Copy puts on the clipboard: the selected text, or the whole buffer when nothing is
+     * selected (a collapsed caret). Reversed selections and stale ranges are normalised/clamped.
+     */
+    val copyText: String
+        get() {
+            val text = value.text
+            val start = minOf(value.selection.start, value.selection.end).coerceIn(0, text.length)
+            val end = maxOf(value.selection.start, value.selection.end).coerceIn(start, text.length)
+            return if (start == end) text else text.substring(start, end)
+        }
+
     /** The pre-state of the typing run currently open, or `null` when no run is open. */
     private var typingRunStart: EditorSnapshot? = null
 

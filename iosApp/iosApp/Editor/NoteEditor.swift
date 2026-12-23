@@ -496,12 +496,23 @@ struct NoteEditor: UIViewRepresentable {
 
         // MARK: Action hooks (dispatched by BottomToolbar)
 
-        /// Copy the buffer text to the system pasteboard (FR-16).
+        /// Copy the selected text to the system pasteboard — or the whole buffer when nothing
+        /// is selected (a collapsed caret, or no live text view) (FR-16).
         ///
         /// Copies even when the buffer is empty — the share surface, not copy, is gated on
         /// non-empty (FR-08 vs FR-16).
         func copyToPasteboard() {
-            UIPasteboard.general.string = viewModel.text
+            let text = viewModel.text
+            let ns = text as NSString
+            if let range = textView?.selectedRange, range.length > 0 {
+                let location = TextOffsetBridge.clamp(range.location, length: ns.length)
+                let length = TextOffsetBridge.clamp(range.length, length: ns.length - location)
+                if length > 0 {
+                    UIPasteboard.general.string = ns.substring(with: NSRange(location: location, length: length))
+                    return
+                }
+            }
+            UIPasteboard.general.string = text
         }
 
         /// Insert the current pasteboard string at the caret position (FR-16 / EC-03).

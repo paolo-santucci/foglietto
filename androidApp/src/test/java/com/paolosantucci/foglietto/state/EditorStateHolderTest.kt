@@ -525,4 +525,17 @@ class EditorStateHolderTest {
         assertEquals(canShare("  \n\t "), harness.holder.shareEnabled)
         assertTrue(harness.holder.canClear)
     }
+
+    @Test
+    fun `copyText is the selection, or the whole buffer when nothing is selected`() {
+        val harness = Harness()
+        harness.holder.populate("hello world", TextRange(6, 11))
+        assertEquals("world", harness.holder.copyText)
+
+        harness.holder.populate("hello world", TextRange(11, 6))
+        assertEquals("world", harness.holder.copyText)
+
+        harness.holder.populate("hello world", TextRange(3))
+        assertEquals("hello world", harness.holder.copyText)
+    }
 }

@@ -19,7 +19,7 @@ import android.content.Context
  * and loses no capability — and it keeps [com.paolosantucci.foglietto.state.EditorStateHolder]
  * platform-free, since only the UI layer ever touches it.
  *
- * The two calls are the whole contract (iOS parity): copy the **whole buffer**, read the
+ * The two calls are the whole contract (iOS parity): copy the selection (or the whole buffer when nothing is selected), read the
  * clipboard's plain text. Gating belongs to the caller:
  *  - copy is never gated (iOS copies even an empty buffer — the *share* surface is what is gated);
  *  - paste is never gated either; an empty clipboard resolves to `null` and the caller's

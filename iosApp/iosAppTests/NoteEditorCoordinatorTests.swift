@@ -408,6 +408,23 @@ final class NoteEditorCoordinatorM4Tests: XCTestCase {
             "copyToPasteboard() must write viewModel.text to UIPasteboard.general (FR-16)")
     }
 
+    /// copyToPasteboard() with a non-empty selection copies only the selected text.
+    func test_copyToPasteboard_withSelection_copiesOnlySelection() {
+        let stub = StubSettingsRepository()
+        let vm = NoteViewModel(settings: stub)
+        vm.updateText("hello world")
+
+        let (tv, coord, _) = makeMountedCoordinator(viewModel: vm)
+        tv.text = "hello world"
+        tv.selectedRange = NSRange(location: 6, length: 5)
+
+        UIPasteboard.general.string = nil
+        coord.copyToPasteboard()
+
+        XCTAssertEqual(UIPasteboard.general.string, "world",
+            "copyToPasteboard() must copy only the selected text when a selection exists")
+    }
+
     /// copyToPasteboard() with empty buffer copies "" — no crash, no gate (FR-08 vs FR-16).
     func test_copyToPasteboard_emptyNote_copiesEmptyString_noCrash() {
         let stub = StubSettingsRepository()
