@@ -46,9 +46,9 @@ Both are still under development.
 shared/         Kotlin Multiplatform domain and data code, with common and JVM tests
 iosApp/         Native iOS app, Swift package bridge, unit tests and UI tests
 androidApp/     Native Android app (Jetpack Compose)
-tool/           Structural verification scripts
+tool/           Structural verification scripts and CI helpers
 container/      Development container image, bootstrap and smoke tests (see CONTAINER.md)
-.github/        Quality checks, the iOS and Android build/release workflows, and the container image build
+.github/        Quality checks, the iOS and Android build/release workflows, the container image build, and the re-run of jobs that got no runner
 docs/           Product vision, behaviour spec and UI design bible (kept locally, not versioned)
 ```
 
@@ -105,6 +105,16 @@ CocoaPods is not required.
 GitHub Actions runs shared tests and structural checks on Linux, plus iOS
 archives and simulator tests on macOS. Release tags beginning with `v` also
 run the signed TestFlight upload using repository secrets.
+
+When GitHub has no free macOS runner it cancels the job, and the run turns red
+without having started. The *Re-run unacquired* workflow looks every 30 minutes
+at the failed runs of the last 24 hours and re-runs those, at most three times
+each, if their commit is still current. Runs that really failed stay red, and
+runs started from a `v*` tag are never re-run automatically because they
+publish: re-run those by hand. Started by hand, the workflow only reports what
+it would do, unless you clear `dry_run`. The rules are in
+`tool/rerun_unacquired_runs.sh`; a new workflow with a macOS job must be added
+to its list.
 
 ### Android app
 

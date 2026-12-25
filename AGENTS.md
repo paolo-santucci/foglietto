@@ -105,3 +105,12 @@ questions at once.
 The common parts live in
 [`paolo-santucci/common-device-preview`](https://github.com/paolo-santucci/common-device-preview):
 change them there, then update the commit pinned in the workflow.
+
+## Red runs that never started
+
+A job with the annotation "The job was not acquired by Runner" did not fail:
+GitHub had no free runner. `.github/workflows/rerun-unacquired.yml` re-runs such
+runs every 30 minutes, up to three times, on `main` and on open pull requests
+(rules: `tool/rerun_unacquired_runs.sh`). Do not change code or push a commit to
+get another run. Runs from `v*` tags publish and stay manual: ask the user.
+When you change the script, run `bash tool/test_rerun_unacquired_runs.sh`.
