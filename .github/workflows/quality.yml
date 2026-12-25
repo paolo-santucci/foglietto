@@ -171,3 +171,9 @@ jobs:
       # NFR-04, NFR-06, NFR-07, NFR-09; OQ-15, OQ-20.
       - name: M8 Android structural gate
         run: bash tool/m8_gate.sh
+
+      # Tests for the script behind rerun-unacquired.yml, against a fake `gh`
+      # (no network, no token): every rule that decides whether a red run is
+      # re-run. Also fails when a workflow with a macOS job is not watched.
+      - name: Re-run unacquired tests
+        run: bash tool/test_rerun_unacquired_runs.sh
