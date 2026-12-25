@@ -205,11 +205,19 @@ check and reports all problems at once; warnings do not fail the run.
 a screenshot, checks that it is a real PNG and stops the emulator. It takes a
 few minutes and fails without `/dev/kvm`.
 
+`--skip-android` can be added to any level too, for a container bootstrapped
+with `--skip-android-sdk --skip-android-emulator`, for example because the SDK
+licences were not accepted. It leaves out what needs the SDK: the SDK itself,
+the emulator, the debug APK and `./gradlew check`. The JDKs, Gradle,
+`:shared:jvmTest` and the structural gates are still checked. It cannot be
+combined with `--emulator`.
+
 ```bash
 foglietto-smoke-test               # the image, in seconds, offline
 foglietto-smoke-test --project     # plus a real build
 foglietto-smoke-test --full        # plus what quality.yml runs
 foglietto-smoke-test --emulator    # plus a boot of the headless emulator
+foglietto-smoke-test --full --skip-android   # everything that works without the Android SDK
 ```
 
 ## Android emulator

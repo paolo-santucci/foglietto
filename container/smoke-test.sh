@@ -13,6 +13,9 @@
 #                    seed. No network, no checkout.
 #   --emulator       also boots the headless emulator, takes a screenshot
 #                    and stops it (a few minutes; needs /dev/kvm)
+#   --skip-android   with any level, for a container bootstrapped without
+#                    the Android SDK: the SDK, the emulator, the debug APK
+#                    and ./gradlew check are not checked
 #   --project        also local.properties, the Gradle wrapper and its JDK
 #                    toolchains, and a build: :shared:jvmTest and the debug
 #                    APK (the first run downloads dependencies)
@@ -100,7 +103,7 @@ cc_smoke_image() {
     cc_android_sdk_smoke
     cc_android_emulator_smoke
     bt="$sdk/build-tools/$ANDROID_BUILD_TOOLS"
-    if [[ -x "$bt/d8" ]]; then
+    if ((!CC_SKIP_ANDROID)) && [[ -x "$bt/d8" ]]; then
         cc_check "d8 runs (build-tools $ANDROID_BUILD_TOOLS)" "$bt/d8" --version
         cc_check "android.jar present for $ANDROID_PLATFORM" test -s "$sdk/platforms/$ANDROID_PLATFORM/android.jar"
     fi
@@ -154,14 +157,23 @@ cc_smoke_project() {
     done
 
     cc_section "Build (needs network on the first run)"
-    cc_check "./gradlew :shared:jvmTest :androidApp:assembleDebug" \
-        ./gradlew --no-daemon --console=plain :shared:jvmTest :androidApp:assembleDebug
-    cc_check "debug APK produced" \
-        bash -c 'compgen -G "androidApp/build/outputs/apk/debug/*.apk" >/dev/null'
+    if ((CC_SKIP_ANDROID)); then
+        cc_check "./gradlew :shared:jvmTest" ./gradlew --no-daemon --console=plain :shared:jvmTest
+        cc_skip "debug APK (--skip-android)"
+    else
+        cc_check "./gradlew :shared:jvmTest :androidApp:assembleDebug" \
+            ./gradlew --no-daemon --console=plain :shared:jvmTest :androidApp:assembleDebug
+        cc_check "debug APK produced" \
+            bash -c 'compgen -G "androidApp/build/outputs/apk/debug/*.apk" >/dev/null'
+    fi
 
     if cc_level_at_least full; then
         cc_section "Full verification (what quality.yml runs)"
-        cc_check "./gradlew check" ./gradlew --no-daemon --console=plain check
+        if ((CC_SKIP_ANDROID)); then
+            cc_skip "./gradlew check, which builds the Android app (--skip-android)"
+        else
+            cc_check "./gradlew check" ./gradlew --no-daemon --console=plain check
+        fi
         # m8 chains m1, m4, m5, m6 and m7; the chrome-morph gate is separate.
         for gate in tool/m8_gate.sh tool/sp_chrome_morph_gate.sh; do
             if [[ -f "$gate" ]]; then
