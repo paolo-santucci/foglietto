@@ -24,6 +24,7 @@ macOS and Xcode (see [README.md](README.md)).
 - [Bootstrap](#bootstrap)
 - [Smoke tests](#smoke-tests)
 - [Android emulator](#android-emulator)
+- [Cloud](#cloud)
 - [Build the image locally](#build-the-image-locally)
 - [How CI builds and publishes the image](#how-ci-builds-and-publishes-the-image)
 - [What the image does not contain](#what-the-image-does-not-contain)
@@ -287,6 +288,84 @@ does the whole cycle where the SDK, the emulator and the build run together:
 this container with `/dev/kvm` (above); its `--serial` option targets a device
 that is already running.
 
+## Cloud
+
+A cloud session of a coding agent (Claude Code on the web) can run the image
+with Docker, without the Android SDK: the licences are yours to accept, and
+there is no `/dev/kvm`. The shared code, its JVM tests and the structural
+gates work; the app itself is built and shown by the `Device preview`
+workflow (see [AGENTS.md](AGENTS.md)).
+
+**Network.** Besides the default hosts, the environment must allow
+`pkg-containers.githubusercontent.com` (the image layers) and `dl.google.com`
+(the Android command-line tools and Google's Maven repository). Whoever owns
+the environment adds them in its settings.
+
+**Create the container** from the checkout, as root on the cloud machine.
+Outbound traffic goes through a proxy on the machine's loopback, with its own
+certificate authority:
+
+```bash
+docker info >/dev/null 2>&1 || { dockerd >/tmp/dockerd.log 2>&1 & sleep 5; }
+git submodule update --init
+git config --global --add safe.directory "$PWD"   # root keeps using git here
+chown -R 1000:1000 .                              # the image's user is uid 1000
+
+docker run -d --name foglietto --init --network host \
+    --memory 12g --pids-limit 4096 \
+    -v "$PWD":/workspace -v foglietto-home:/home/dev \
+    -v /etc/ssl/certs/java/cacerts:/etc/ssl/certs/java/cacerts:ro \
+    -v /root/.ccr/ca-bundle.crt:/etc/ssl/certs/ca-certificates.crt:ro \
+    -e HTTPS_PROXY -e https_proxy -e NO_PROXY -e no_proxy -e JAVA_TOOL_OPTIONS \
+    ghcr.io/paolo-santucci/foglietto:latest sleep infinity
+```
+
+| Option | Why |
+| --- | --- |
+| `--network host` | The proxy listens on `127.0.0.1` of the machine |
+| The two certificate mounts | `curl`, `git` and the JVM trust the proxy's certificate authority |
+| `-e ...` | The proxy address, for command-line tools and for the JVM. No token is passed: `git push` and `gh` stay outside the container |
+
+**Maven Central mirror.** From the cloud, `repo.maven.apache.org` sometimes
+answers 404 for files that exist. Gradle remembers the 404, so the build keeps
+failing with `Could not find ...`. Use Google's mirror, in the container's
+home only:
+
+```bash
+docker exec -i foglietto bash -c 'mkdir -p ~/.gradle/init.d &&
+    cat > ~/.gradle/init.d/maven-central-mirror.init.gradle.kts' <<'EOF'
+val mirror = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+fun RepositoryHandler.useMirror() = withType<MavenArtifactRepository>().configureEach {
+    if (url.host == "repo.maven.apache.org") url = mirror
+}
+settingsEvaluated {
+    pluginManagement.repositories.useMirror()
+    dependencyResolutionManagement.repositories.useMirror()
+}
+EOF
+```
+
+**Bootstrap and check:**
+
+```bash
+docker exec foglietto foglietto-bootstrap --non-interactive \
+    --skip-android-emulator --skip-smoke-test
+docker exec foglietto foglietto-smoke-test --skip-android --full
+```
+
+The bootstrap ends with three things to do by hand (git identity, GitHub
+login, Android licences): none is needed here. If the smoke test answers
+`Unknown option: --skip-android`, the published image is older than the
+option: run the checkout's copy.
+
+```bash
+docker exec -e CC_ROOT=/workspace/container/common foglietto \
+    bash /workspace/container/smoke-test.sh --skip-android --full
+```
+
+Then work with `docker exec foglietto ./gradlew :shared:jvmTest` and the
+like. The machine is temporary: push what you want to keep.
+
 ## Build the image locally
 
 The build context is the repository root, and the common parts come from the
@@ -367,6 +446,8 @@ Dependabot (`.github/dependabot.yml`) opens a pull request when
 | `local.properties sets sdk.dir=...` | A host file leaked in through the mount: move it aside or remove the `sdk.dir` line |
 | The first `./gradlew` downloads Gradle | Run `foglietto-bootstrap`, which copies the seeded distribution into `~/.gradle` |
 | `this shell lacked JAVA_HOME ...` | You entered without the image environment; open a login shell (`bash -l`) |
+| `Could not find ...` for a library that exists, in a cloud session | Use the Maven Central mirror ([Cloud](#cloud)) |
+| `Unknown option: --skip-android` from `foglietto-smoke-test` | The image is older than the option: pull it again, or run the checkout's copy ([Cloud](#cloud)) |
 | `podman build` fails on `container/common/...` | The submodule is not checked out: `git submodule update --init` |
 | `adb install` in the box cannot find the APK | Create the container with `--home-mode shared`, and check the path under `/run/host` |
 | `no /dev/kvm in this container` (TODO in the bootstrap), `no usable /dev/kvm` from `android-headless` | Recreate the box with `--kvm` (same name and image; the home is kept), then run `foglietto-bootstrap` |
