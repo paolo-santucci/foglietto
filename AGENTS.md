@@ -16,6 +16,10 @@ The development environment is the image `ghcr.io/paolo-santucci/foglietto`
 - Never store tokens, keys or personal data in the repository, the image or
   logs.
 
+In a cloud session (Claude Code on the web) you are outside the container:
+create it with Docker as described in `CONTAINER.md`, "Cloud". It works without
+the Android SDK; to see the app, use the `Device preview` workflow below.
+
 When you change the container:
 
 - Follow `container/common/RULES.md`: names, layout, required packages,
