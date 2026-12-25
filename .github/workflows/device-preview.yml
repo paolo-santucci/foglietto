@@ -1,0 +1,80 @@
+name: Device preview
+
+# Build the app for the Android emulator and the iOS simulator on
+# GitHub-hosted runners, drive it with a Maestro flow from .maestro/ and keep
+# the screenshots. A tool to look at a build, not a gate: it runs on demand,
+# and on pull requests that change the preview itself. Guide and rules:
+# https://github.com/paolo-santucci/common-device-preview
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Where to run the flow'
+        required: true
+        type: choice
+        default: both
+        options: [both, android, ios]
+      flow:
+        description: 'Maestro flow to run, a .yaml file under .maestro/'
+        required: true
+        type: string
+        default: '.maestro/preview.yaml'
+      log_screenshots:
+        description: 'Also print the screenshots to the job log as base64'
+        required: false
+        type: boolean
+        default: true
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/device-preview.yml'
+      - '.maestro/**'
+      - 'device-preview/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: device-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Android emulator
+    if: github.event_name == 'pull_request' || inputs.target != 'ios'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: paolo-santucci/common-device-preview/android@ced1f86c467129a2a6b6e7550386a63be012c5f3
+        with:
+          project: 'foglietto'
+          app-id: 'com.paolosantucci.foglietto'
+          flow: ${{ inputs.flow || '.maestro/preview.yaml' }}
+          log-screenshots: ${{ github.event_name == 'pull_request' || inputs.log_screenshots }}
+
+  ios:
+    name: iOS simulator
+    if: github.event_name == 'pull_request' || inputs.target != 'android'
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # The Kotlin/Native toolchain of the shared XCFramework.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - uses: paolo-santucci/common-device-preview/ios@ced1f86c467129a2a6b6e7550386a63be012c5f3
+        with:
+          app-id: 'com.paolosantucci.foglietto'
+          # The app needs the iOS 26 SDK; macos-26 runners are scarce.
+          xcode: '26'
+          flow: ${{ inputs.flow || '.maestro/preview.yaml' }}
+          log-screenshots: ${{ github.event_name == 'pull_request' || inputs.log_screenshots }}
