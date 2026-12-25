@@ -5,6 +5,12 @@ name: Store screenshots
 
 on:
   workflow_dispatch:
+    inputs:
+      target:
+        description: 'Platform to capture'
+        type: choice
+        default: both
+        options: [both, android, ios]
   push:
     branches: ['claude/project-thread-rvcova', 'store-assets/**']
     paths: ['store-assets/capture/**', '.github/workflows/store-screenshots.yml']
@@ -13,7 +19,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: store-screenshots-${{ github.ref }}
+  group: store-screenshots-${{ github.ref }}-${{ inputs.target || 'both' }}
   cancel-in-progress: true
 
 env:
@@ -26,6 +32,7 @@ env:
 
 jobs:
   ios:
+    if: inputs.target != 'android'
     runs-on: macos-15
     timeout-minutes: 90
     env:
@@ -58,6 +65,7 @@ jobs:
         with: { name: raw-ios, path: store-assets/raw, if-no-files-found: warn, retention-days: 7 }
 
   android:
+    if: inputs.target != 'ios'
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     env:

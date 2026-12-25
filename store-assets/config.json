@@ -1,0 +1,62 @@
+{
+  "app": {
+    "name": "Foglietto",
+    "icon": "iosApp/iosApp/Assets.xcassets/AppIcon.appiconset/light-icon-1024x1024.png",
+    "icon_background": "#296FB3"
+  },
+  "targets": ["iphone-6.9", "iphone-6.3", "phone", "tablet-7", "tablet-10"],
+  "orientation": {},
+  "locales": [
+    {"id": "it-IT", "apple": "it", "google": "it-IT"},
+    {"id": "en-US", "apple": "en-US", "google": "en-US"}
+  ],
+  "style": {
+    "theme": "aurora",
+    "colors": ["#296FB3", "#143A66"],
+    "accent": "#5AA0E6",
+    "text": "#FFFFFF",
+    "device_frame": {"apple": true, "google": false}
+  },
+  "screens": [
+    {
+      "id": "write",
+      "headline": {"it-IT": "Apri e scrivi subito", "en-US": "Open it and start writing"},
+      "subtitle": {"it-IT": "Un foglio bianco ogni volta", "en-US": "A blank page every time"},
+      "layout": "top"
+    },
+    {
+      "id": "lists",
+      "headline": {"it-IT": "Le liste continuano da sole", "en-US": "Lists that keep going"},
+      "subtitle": {"it-IT": "Vai a capo, il punto dopo c’è già", "en-US": "Press return, the next item is ready"},
+      "layout": "full"
+    },
+    {
+      "id": "recent",
+      "headline": {"it-IT": "Ritrova le ultime dieci note", "en-US": "Get back your last ten notes"},
+      "subtitle": {"it-IT": "Se ti servono ancora, sono nel menu", "en-US": "Still need one? It’s in the menu"},
+      "layout": "top"
+    },
+    {
+      "id": "share",
+      "headline": {"it-IT": "Copia o condividi in un tocco", "en-US": "Copy or share in one tap"},
+      "subtitle": {"it-IT": "Il testo va dove ti serve", "en-US": "Send your text where you need it"},
+      "layout": "full"
+    },
+    {
+      "id": "dark",
+      "headline": {"it-IT": "A suo agio anche al buio", "en-US": "At home in the dark"},
+      "subtitle": {"it-IT": "Segue il tema del telefono", "en-US": "Follows your phone’s theme"},
+      "layout": "top"
+    }
+  ],
+  "feature_graphic": {
+    "headline": {"it-IT": "Scrivi, usa, dimentica", "en-US": "Write it, use it, let it go"},
+    "screens": ["write", "recent"]
+  },
+  "apple_creative": {
+    "enabled": true,
+    "headline": {"it-IT": "Scrivi, usa, dimentica", "en-US": "Write it, use it, let it go"},
+    "screens": ["write", "recent"]
+  },
+  "in_app_purchases": []
+}
