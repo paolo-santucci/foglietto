@@ -1,0 +1,21 @@
+# The default Device preview flow: the empty page, a note, the menu.
+# Both platforms run it; APP_ID comes from the workflow. The menu button is
+# "Menu" on iOS and "Open menu" on Android.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: '(Open )?menu'
+    timeout: 90000
+- takeScreenshot: 01-empty
+- tapOn:
+    point: 50%,30%
+- inputText: 'A note from the preview'
+- waitForAnimationToEnd
+- takeScreenshot: 02-note
+- tapOn: '(Open )?menu'
+- extendedWaitUntil:
+    visible: 'About'
+    timeout: 15000
+- takeScreenshot: 03-menu
