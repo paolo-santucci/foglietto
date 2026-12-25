@@ -44,6 +44,10 @@ flow() {
   return 1
 }
 
+# Testo di sistema più grande, come lo può impostare chiunque: nelle miniature si legge meglio.
+if [ "$PLATFORM" = ios ]; then xcrun simctl ui "$DEVICE_ID" content_size extra-extra-large
+else adb -s "$DEVICE_ID" shell settings put system font_scale 1.3; fi
+
 appearance light
 flow flow_light
 appearance dark

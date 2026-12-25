@@ -14,6 +14,18 @@ appId: ${APP_ID}
 - takeScreenshot: shot_recent
 - tapOn: '(Restore note|Ripristina nota): (Hi Martha|Ciao Marta).*'
 - waitForAnimationToEnd
+# Su iOS il pulsante Copia c'è solo con la tastiera aperta.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          point: 80%,48%
+      - waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: 'attesa tastiera'
+    timeout: 4000
+    optional: true
 - takeScreenshot: shot_share
 - tapOn: '(Menu|Open menu|Apri il menu)'
 - extendedWaitUntil:
@@ -23,8 +35,15 @@ appId: ${APP_ID}
 - waitForAnimationToEnd
 # Sotto il testo: il cursore va in fondo e si apre la tastiera.
 - tapOn:
-    point: 80%,42%
+    point: 80%,48%
 - waitForAnimationToEnd
+# Il punto finale scritto davvero toglie la maniglia del cursore.
+- inputText: '.'
+# La tastiera può comparire vuota per un istante: attesa fissa.
+- extendedWaitUntil:
+    visible: 'attesa tastiera'
+    timeout: 4000
+    optional: true
 - takeScreenshot: shot_write
 - tapOn: '(Menu|Open menu|Apri il menu)'
 - extendedWaitUntil:
@@ -33,8 +52,13 @@ appId: ${APP_ID}
 - tapOn: '(Restore note|Ripristina nota): (Weekend|Valigia).*'
 - waitForAnimationToEnd
 - tapOn:
-    point: 80%,42%
+    point: 80%,48%
 - waitForAnimationToEnd
 - pressKey: Enter
 - waitForAnimationToEnd
+# La tastiera può comparire vuota per un istante: attesa fissa.
+- extendedWaitUntil:
+    visible: 'attesa tastiera'
+    timeout: 4000
+    optional: true
 - takeScreenshot: shot_lists
