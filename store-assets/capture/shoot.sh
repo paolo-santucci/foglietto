@@ -26,13 +26,24 @@ seed() {
 appearance() {
   if [ "$PLATFORM" = ios ]; then xcrun simctl ui "$DEVICE_ID" appearance "$1"
   else adb -s "$DEVICE_ID" shell cmd uimode night "$([ "$1" = dark ] && echo yes || echo no)" >/dev/null; fi
-  sleep 3
+  sleep 5
+}
+
+# Subito dopo il cambio di densità la barra di stato può ignorare la modalità demo: ripetila.
+status_bar() {
+  [ "$PLATFORM" = android ] || return 0
+  local c
+  for c in "enter" "clock -e hhmm 0941" "battery -e level 100 -e plugged false" \
+           "network -e wifi show -e level 4 -e fully true" "network -e mobile hide" "notifications -e visible false"; do
+    adb -s "$DEVICE_ID" shell "am broadcast -a com.android.systemui.demo -e command $c" >/dev/null
+  done
 }
 
 flow() {
   local try
   for try in 1 2 3; do
     seed
+    status_bar
     if (cd "$SHOTS_DIR" && maestro --device "$DEVICE_ID" test --test-output-dir "$SHOTS_DIR" \
           --debug-output "$debug/$1-$try" --flatten-debug-output -e APP_ID="$APP_ID" "$here/$1.yaml"); then
       # Maestro 2.12 salva le catture nella cartella di debug.

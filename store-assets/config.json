@@ -28,7 +28,7 @@
       "id": "lists",
       "headline": {"it-IT": "Le liste continuano da sole", "en-US": "Lists that keep going"},
       "subtitle": {"it-IT": "Vai a capo, il punto dopo c’è già", "en-US": "Press return, the next item is ready"},
-      "layout": "full"
+      "layout": "tilt"
     },
     {
       "id": "recent",
@@ -50,12 +50,12 @@
     }
   ],
   "feature_graphic": {
-    "headline": {"it-IT": "Scrivi, usa, dimentica", "en-US": "Write it, use it, let it go"},
+    "headline": {"it-IT": "Scrivi, usa,\ndimentica", "en-US": "Write it, use it,\nlet it go"},
     "screens": ["write", "recent"]
   },
   "apple_creative": {
     "enabled": true,
-    "headline": {"it-IT": "Scrivi, usa, dimentica", "en-US": "Write it, use it, let it go"},
+    "headline": {"it-IT": "Scrivi, usa,\ndimentica", "en-US": "Write it, use it,\nlet it go"},
     "screens": ["write", "recent"]
   },
   "in_app_purchases": []
