@@ -1,0 +1,14 @@
+# Schermata con il tema scuro.
+appId: ${APP_ID}
+---
+- launchApp
+- extendedWaitUntil:
+    visible: '(Menu|Open menu|Apri il menu)'
+    timeout: 90000
+- tapOn: '(Menu|Open menu|Apri il menu)'
+- extendedWaitUntil:
+    visible: '(Restore note|Ripristina nota): (Evening|Appunti).*'
+    timeout: 20000
+- tapOn: '(Restore note|Ripristina nota): (Evening|Appunti).*'
+- waitForAnimationToEnd
+- takeScreenshot: shot_dark

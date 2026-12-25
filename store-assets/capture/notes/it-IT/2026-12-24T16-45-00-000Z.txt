@@ -1,0 +1,6 @@
+Valigia per il weekend
+- [x] Caricabatterie
+- [x] Spazzolino
+- [ ] Giacca a vento
+- [ ] Libro
+- [ ] Scarpe

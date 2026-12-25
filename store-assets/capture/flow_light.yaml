@@ -1,0 +1,40 @@
+# Schermate con il tema chiaro. Le note arrivano da Note recenti, dove le mette shoot.sh:
+# così il testo è esatto e non passa dalla correzione automatica della tastiera.
+appId: ${APP_ID}
+---
+- launchApp
+- extendedWaitUntil:
+    visible: '(Menu|Open menu|Apri il menu)'
+    timeout: 90000
+- tapOn: '(Menu|Open menu|Apri il menu)'
+- extendedWaitUntil:
+    visible: '(Restore note|Ripristina nota): (Saturday|Idee).*'
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: shot_recent
+- tapOn: '(Restore note|Ripristina nota): (Hi Martha|Ciao Marta).*'
+- waitForAnimationToEnd
+- takeScreenshot: shot_share
+- tapOn: '(Menu|Open menu|Apri il menu)'
+- extendedWaitUntil:
+    visible: '(Restore note|Ripristina nota): (Saturday|Idee).*'
+    timeout: 20000
+- tapOn: '(Restore note|Ripristina nota): (Saturday|Idee).*'
+- waitForAnimationToEnd
+# Sotto il testo: il cursore va in fondo e si apre la tastiera.
+- tapOn:
+    point: 80%,42%
+- waitForAnimationToEnd
+- takeScreenshot: shot_write
+- tapOn: '(Menu|Open menu|Apri il menu)'
+- extendedWaitUntil:
+    visible: '(Restore note|Ripristina nota): (Weekend|Valigia).*'
+    timeout: 20000
+- tapOn: '(Restore note|Ripristina nota): (Weekend|Valigia).*'
+- waitForAnimationToEnd
+- tapOn:
+    point: 80%,42%
+- waitForAnimationToEnd
+- pressKey: Enter
+- waitForAnimationToEnd
+- takeScreenshot: shot_lists
