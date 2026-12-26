@@ -1,0 +1,21 @@
+Certi testi servono solo per qualche minuto. Il codice di un portone, una risposta da scrivere con calma, le quattro cose da comprare tornando a casa. Foglietto dà loro una pagina, poi la libera al posto tuo.
+
+Foglietto è un blocco note temporaneo. Lo apri e scrivi un appunto veloce. Quando esci e poi torni trovi una pagina bianca, senza niente da archiviare, intitolare o cancellare.
+
+Cosa puoi fare:
+
+• Ripartire da un foglio vuoto ogni volta che torni
+• Recuperare dal menu una qualsiasi delle ultime dieci note salvate
+• Ricevere testo da un'altra app, poi copiarlo o condividerlo quando è pronto
+• Scrivere elenchi al volo in testo semplice: vai a capo e il punto successivo è già lì
+• Sentirti subito a casa, con un'app fatta per Android che segue il tema chiaro o scuro del telefono
+
+La pagina si svuota solo quando esci dall'app e ci ritorni. E se quel testo ti serviva ancora, guarda in Note recenti. Foglietto salva la pagina quando esci, senza chiederti nulla, e conserva le ultime dieci. Le più vecchie lasciano il posto alle nuove, così non si forma un altro mucchio da sistemare.
+
+È per chi ha l'app delle note piena di appunti usa e getta. Tieni quella per le cose che vuoi ritrovare. Per tutto il resto c'è questa.
+
+Le tue note vengono salvate e gestite solo sul telefono. Non ci sono account, sincronizzazione, analisi dei dati o pubblicità, e l'app funziona offline. Decidi tu quando copiare o condividere un testo.
+
+Foglietto è software libero con licenza GPLv3, per telefoni Android.
+
+Scrivi, usa, dimentica.

@@ -137,10 +137,19 @@ The workflow needs these repository secrets:
 
 Without them the release bundle still builds, unsigned, and the log says so.
 
-`versionName` defaults to `1.0.0`; `versionCode` starts from the Actions run
-number. Set the repository variables `ANDROID_MARKETING_VERSION` and
+In that workflow `versionName` defaults to `1.0.0` and `versionCode` starts from
+the Actions run number. Set the repository variables `ANDROID_MARKETING_VERSION` and
 `ANDROID_BUILD_NUMBER_OFFSET` to pin them (the offset must exceed any
 versionCode already uploaded to Play).
+
+Every other build, F-Droid's included, takes its version from
+`foglietto.versionCode` and `foglietto.versionName` in `gradle.properties`.
+F-Droid looks for tags such as `v1.0.0` and reads the version there, so raise
+both values before you tag a stable release. A stable tag also publishes a
+signed APK on GitHub Releases, which F-Droid serves if its own build matches.
+Never change the signing key after the first release: updates would stop
+working. The text and images of the F-Droid
+page are in `fastlane/metadata/android/`.
 
 ## License
 

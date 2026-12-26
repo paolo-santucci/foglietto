@@ -14,6 +14,9 @@ name: Android Release
 #   deploy_play    → uploads that exact AAB to the Play Console track chosen by
 #                    the operator. Tag-gated (`v*`) or manually dispatched; never
 #                    runs on a pull request.
+#   publish_apk    → on a stable tag (`v1.0.0`, not `v1.0.0-rc.1`) publishes a
+#                    signed APK on GitHub Releases. F-Droid rebuilds the tag and
+#                    serves this APK when the two match.
 #
 # Why this file is NOT called android.yml
 # ---------------------------------------
@@ -405,3 +408,47 @@ jobs:
             rm -f "$CREDENTIALS"
             rmdir "$(dirname "$CREDENTIALS")" 2>/dev/null || true
           fi
+
+  # ---------------------------------------------------------------------------
+  # publish_apk — the signed APK on GitHub Releases, for F-Droid and sideloading.
+  #
+  # It does not reuse the APK of build_android: that one carries Play's version
+  # code, while F-Droid's rebuild takes the version from gradle.properties. The
+  # certificate must never change: F-Droid pins it and phones refuse updates
+  # signed with another key.
+  # ---------------------------------------------------------------------------
+  publish_apk:
+    needs: build_android
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Build the signed APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.keystore"
+          trap 'rm -f "$ANDROID_KEYSTORE_PATH"' EXIT
+          (umask 077; printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH")
+          unset ANDROID_KEYSTORE_BASE64
+          bash tool/release_apk.sh "$GITHUB_REF_NAME" "$RUNNER_TEMP/release"
+
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/release/*.apk --verify-tag --title "Foglietto ${GITHUB_REF_NAME#v}" --generate-notes

@@ -21,7 +21,7 @@ plugins {
 // ANDROID_VERSION_CODE / ANDROID_VERSION_NAME
 //   Play requires a versionCode that increases with every upload, so the release
 //   workflow derives it from GITHUB_RUN_NUMBER (+ operator offset) instead of
-//   editing this file. Locally both fall back to the development defaults.
+//   editing this file. Without them (local builds, F-Droid) both come from gradle.properties.
 //   2100000000 is Play's hard ceiling on versionCode.
 //
 // ANDROID_KEYSTORE_PATH / ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_ALIAS /
@@ -64,8 +64,8 @@ android {
         applicationId = "com.paolosantucci.foglietto"
         minSdk = 26
         targetSdk = 36
-        versionCode = releaseVersionCode ?: 1
-        versionName = releaseVersionName ?: "1.0.0"
+        versionCode = releaseVersionCode ?: providers.gradleProperty("foglietto.versionCode").get().toInt()
+        versionName = releaseVersionName ?: providers.gradleProperty("foglietto.versionName").get()
     }
 
     // Only created when the workflow supplied the upload key, so a clean clone
@@ -99,6 +99,12 @@ android {
     // builds the LocaleConfig from the values-* directories and res/resources.properties.
     androidResources {
         generateLocaleConfig = true
+    }
+
+    // AGP signs the dependency list into the APK with a Google key, so nobody else can read it or
+    // reproduce it, and F-Droid rejects it. The App Bundle for Play keeps its copy.
+    dependenciesInfo {
+        includeInApk = false
     }
 
     buildFeatures {
