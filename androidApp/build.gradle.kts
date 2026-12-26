@@ -83,6 +83,12 @@ android {
 
     buildTypes {
         release {
+            // R8 shrinks and obfuscates the release build. AGP puts the matching mapping.txt inside
+            // the AAB, so Play deobfuscates crash reports with no separate upload.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+
             if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
             }

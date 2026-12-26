@@ -157,6 +157,12 @@ class BuildContractTest {
     }
 
     @Test
+    fun `the release build is minified so the bundle carries its mapping file`() {
+        // Without R8 there is no mapping.txt in the AAB and Play warns on every upload.
+        assertDeclares(appBuild, APP_MARKER, """^\s*isMinifyEnabled\s*=\s*true\s*$""", "isMinifyEnabled = true")
+    }
+
+    @Test
     fun `the legacy kotlin android plugin and kotlinOptions are never used`() {
         listOf(appBuildFile to appBuild, sharedBuildFile to sharedBuild).forEach { (file, code) ->
             assertFalse(
