@@ -20,6 +20,9 @@ import okio.Path.Companion.toPath
  *   - [recoveryDir]  — the base directory for recovery `.txt` files.
  *   - [now]          — returns the current [RecoveryInstant] (UTC calendar tuple);
  *                      injectable for deterministic tests.
+ *   - [onDirectoryReady] — called by [save] once [recoveryDir] exists and BEFORE the note is
+ *                      written, on every save. iOS uses it to keep the directory out of
+ *                      backups; the default does nothing.
  *
  * ## Filename stem (FR-11, NFR-05)
  *
@@ -60,6 +63,7 @@ import okio.Path.Companion.toPath
 class FileRecoveryRepository(
     private val fileSystem: FileSystem,
     private val recoveryDir: Path,
+    private val onDirectoryReady: (Path) -> Unit = {},
     private val now: () -> RecoveryInstant,
 ) : RecoveryRepository {
 
@@ -76,6 +80,7 @@ class FileRecoveryRepository(
      */
     override fun save(text: String): String {
         fileSystem.createDirectories(recoveryDir)
+        onDirectoryReady(recoveryDir)
         val instant = now()
         val stem = buildStem(instant)
         val targetPath = resolveFile(stem)

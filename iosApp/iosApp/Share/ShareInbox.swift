@@ -11,6 +11,7 @@
 // Contract (§5.1.2):
 //   container  App Group — resolved lazily on every call, never cached
 //   directory  <container>/Library/Application Support/FogliettoInbox  (first write)
+//              kept out of iCloud and computer backups, best effort
 //   entry      pending.txt — raw UTF-8 payload, no BOM, no framing, no metadata
 //
 // Errors are values, never thrown: `read()` is nil, `write(_:)` is false, `clear()`
@@ -89,15 +90,24 @@ struct ShareInbox {
     func write(_ text: String) -> Bool {
         guard let containerURL = self.containerURL else { return false }
         do {
-            try FileManager.default.createDirectory(
-                at: inboxDirectoryURL(in: containerURL),
-                withIntermediateDirectories: true
-            )
+            let directory = inboxDirectoryURL(in: containerURL)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            excludeFromBackup(directory)
             try Data(text.utf8).write(to: entryFileURL(in: containerURL), options: .atomic)
             return true
         } catch {
             return false
         }
+    }
+
+    /// Set on the directory, before the entry is written: the atomic write replaces
+    /// the file, which would drop a value set on it. A failure is ignored, because
+    /// losing the shared text would be worse than backing it up.
+    private func excludeFromBackup(_ directory: URL) {
+        var directory = directory
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? directory.setResourceValues(values)
     }
 
     // -----------------------------------------------------------------------

@@ -10,7 +10,8 @@ import okio.Path
  * ## Implementations
  *
  *   - `iosMain` — `NSFileManager.defaultManager.URLsForDirectory(.documentDirectory, …)`
- *     converted to an `okio.Path` via `.toPath()`. Files placed here are visible in the
+ *     converted to an `okio.Path` via `.toPath()`, extended with a `"recovery"`
+ *     subdirectory that is kept out of backups. Files placed here are visible in the
  *     iOS Files app (UIFileSharingEnabled / LSSupportsOpeningDocumentsInPlace, set in
  *     `iosApp/`). Compiled only on a macOS host (host-guarded Apple targets in
  *     `shared/build.gradle.kts`).

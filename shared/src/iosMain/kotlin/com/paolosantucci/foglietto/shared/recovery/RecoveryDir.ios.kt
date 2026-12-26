@@ -9,9 +9,13 @@ import platform.Foundation.NSUserDomainMask
 /**
  * iOS `actual` for [recoveryBaseDir].
  *
- * Returns the application's Documents directory as an `okio.Path`. Files placed here
+ * Returns `Documents/recovery` as an `okio.Path`. Files placed here
  * are exposed to the iOS Files app via `UIFileSharingEnabled` and
  * `LSSupportsOpeningDocumentsInPlace` (both set in the `iosApp/` Info.plist by TASK-08).
+ *
+ * A dedicated subdirectory, not Documents itself, because the notes must stay out of
+ * iCloud and computer backups: the exclusion is set on the directory that holds them
+ * (see [excludeFromBackup]) and must not cover files the user puts in Documents.
  *
  * ## Runtime
  *
@@ -26,11 +30,15 @@ import platform.Foundation.NSUserDomainMask
  *   the first element's `path` property gives the absolute POSIX path string.
  * - `.toPath()` converts the POSIX string to an `okio.Path` via
  *   `okio.Path.Companion.toPath()`.
- * - The Documents directory always exists on a real iOS device; no need to create it.
+ * - The Documents directory always exists on a real iOS device. `recovery` is created by
+ *   the first save, or by the move of notes that older builds wrote straight to Documents.
  *
  * Spec refs: §5.1.1; LP §5.3 (UIFileSharingEnabled); assessment R-A3.
  */
-actual fun recoveryBaseDir(): Path {
+actual fun recoveryBaseDir(): Path = documentsDir() / "recovery"
+
+/** The application's Documents directory, where older builds wrote the notes directly. */
+internal fun documentsDir(): Path {
     val urls = NSFileManager.defaultManager.URLsForDirectory(
         NSDocumentDirectory,
         NSUserDomainMask

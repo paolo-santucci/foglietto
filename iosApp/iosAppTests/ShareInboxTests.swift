@@ -126,6 +126,21 @@ final class ShareInboxTests: XCTestCase {
         XCTAssertTrue(isDirectory.boolValue)
     }
 
+    func testWriteKeepsTheInboxDirectoryOutOfBackups() throws {
+        let container = try TemporaryContainer()
+        defer { container.discard() }
+
+        let inbox = ShareInbox(containerURL: container.url)
+
+        // Twice: the second write replaces the entry and must not undo the exclusion.
+        for payload in ["first", "second"] {
+            XCTAssertTrue(inbox.write(payload))
+            let directory = URL(filePath: container.inboxDirectory.path, directoryHint: .isDirectory)
+            let values = try directory.resourceValues(forKeys: [.isExcludedFromBackupKey])
+            XCTAssertEqual(values.isExcludedFromBackup, true, "The inbox must be excluded after \(payload)")
+        }
+    }
+
     // -----------------------------------------------------------------------
     // MARK: - Latest wins / temp isolation (EC-03, EC-16)
     // -----------------------------------------------------------------------
