@@ -20,7 +20,8 @@ Liquid Glass and native menus on iOS, Material 3 on Android.
   the clear is a normal undo, on Android you get a one-tap restore in the
   confirmation bar.
 - Restore one of the last ten saved notes from the menu.
-- On iOS, open the recovery text files directly through the Files app.
+- On iOS, open the recovery text files directly through the Files app, in
+  Foglietto's `recovery` folder. The app asks iOS to leave them out of backups.
 
 Text is saved to Recent notes when the app goes to the background, when you
 clear the page, and before an incoming share replaces it. A page that is only

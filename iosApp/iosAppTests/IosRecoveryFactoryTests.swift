@@ -11,6 +11,8 @@
 //   3. read(path:) on a non-existent path returns nil without crashing (EC-04).
 //   4. The `now` lambda produces plausible UTC calendar fields (year ≥ 2024, not
 //      1970, not epoch-math artefacts) derived via UTC NSCalendar (NFR-06 / FR-05).
+//   5. Notes live in Documents/recovery, which is excluded from backups, and notes
+//      that older builds wrote directly to Documents are moved there.
 //
 // M3 CI conventions (MANDATORY):
 //   @MainActor at class level — factory may produce @Observable types; UIKit host rules.
@@ -128,6 +130,67 @@ final class IosRecoveryFactoryTests: XCTestCase {
         // fluctuate between calls. We just verify it is not exactly Int.min/max or 1000.
         XCTAssertNotEqual(Int(instant.millis), 1000,
             "millis must not equal 1000 (NFR-06 boundary check)")
+    }
+
+    // MARK: - Backups
+
+    private var recoveryDirectory: URL {
+        URL.documentsDirectory.appending(path: "recovery", directoryHint: .isDirectory)
+    }
+
+    /// A new URL per read: URL caches resource values.
+    private func isRecoveryDirectoryExcludedFromBackup() throws -> Bool? {
+        try recoveryDirectory.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup
+    }
+
+    func test_save_keepsNotesInADirectoryExcludedFromBackup() throws {
+        let repo = IosRecoveryFactoryKt.createIosRecoveryRepository()
+
+        let path = repo.save(text: "backup probe")
+        defer { repo.delete(path: path) }
+
+        XCTAssertEqual(
+            URL(filePath: path).deletingLastPathComponent().resolvingSymlinksInPath().path,
+            recoveryDirectory.resolvingSymlinksInPath().path
+        )
+        XCTAssertEqual(try isRecoveryDirectoryExcludedFromBackup(), true)
+    }
+
+    /// Apple: file operations can reset the value, so every save must set it again.
+    func test_save_restoresALostBackupExclusion() throws {
+        let repo = IosRecoveryFactoryKt.createIosRecoveryRepository()
+        let first = repo.save(text: "backup probe 1")
+        defer { repo.delete(path: first) }
+
+        var directory = recoveryDirectory
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = false
+        try directory.setResourceValues(values)
+        XCTAssertNotEqual(try isRecoveryDirectoryExcludedFromBackup(), true, "Precondition: exclusion removed")
+
+        let second = repo.save(text: "backup probe 2")
+        defer { repo.delete(path: second) }
+
+        XCTAssertEqual(try isRecoveryDirectoryExcludedFromBackup(), true)
+    }
+
+    func test_factory_movesNotesOfOlderBuildsOutOfDocuments() throws {
+        let name = "2025-01-02T03-04-05-678Z.txt"
+        let oldFile = URL.documentsDirectory.appending(path: name)
+        let newFile = recoveryDirectory.appending(path: name)
+        try? FileManager.default.removeItem(at: newFile)
+        try Data("old note".utf8).write(to: oldFile)
+        defer {
+            try? FileManager.default.removeItem(at: oldFile)
+            try? FileManager.default.removeItem(at: newFile)
+        }
+
+        let repo = IosRecoveryFactoryKt.createIosRecoveryRepository()
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: oldFile.path))
+        XCTAssertEqual(try String(contentsOf: newFile, encoding: .utf8), "old note")
+        XCTAssertTrue(repo.list().contains { $0.preview == "old note" })
+        XCTAssertEqual(try isRecoveryDirectoryExcludedFromBackup(), true)
     }
 
     // MARK: - okio boundary (CM-4 / FR-05)

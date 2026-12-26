@@ -31,6 +31,12 @@ import platform.Foundation.timeZoneWithName
  * not epoch math). The UTC timezone (`NSTimeZone.timeZoneWithName("UTC")`) ensures
  * filenames are timezone-independent and lexicographically chronological (FR-11, NFR-06).
  *
+ * ## Backups
+ *
+ * The notes must exist only on the device, so their directory is excluded from backups on
+ * every save ([excludeFromBackup]). Notes that older builds left directly in Documents,
+ * which is backed up, are moved into that directory here, before the repository is used.
+ *
  * ## okio boundary (CM-4)
  *
  * `FileSystem` and `Path` are construction-time implementation details hidden behind the
@@ -44,10 +50,18 @@ import platform.Foundation.timeZoneWithName
  * Apple targets. Host-guarded in `shared/build.gradle.kts` via `HostManager.hostIsMac`;
  * never compiled on the Linux CI host.
  */
-fun createIosRecoveryRepository(): RecoveryRepository =
-    FileRecoveryRepository(
+fun createIosRecoveryRepository(): RecoveryRepository {
+    val recoveryDir = recoveryBaseDir()
+    moveRecoveryNotes(
         fileSystem = FileSystem.SYSTEM,
-        recoveryDir = recoveryBaseDir(),
+        from = documentsDir(),
+        to = recoveryDir,
+        onDirectoryReady = ::excludeFromBackup,
+    )
+    return FileRecoveryRepository(
+        fileSystem = FileSystem.SYSTEM,
+        recoveryDir = recoveryDir,
+        onDirectoryReady = ::excludeFromBackup,
         now = {
             val calendar = NSCalendar(calendarIdentifier = NSCalendarIdentifierGregorian)
             // UTC so filenames are timezone-independent and lexicographically chronological.
@@ -83,3 +97,4 @@ fun createIosRecoveryRepository(): RecoveryRepository =
             )
         },
     )
+}
