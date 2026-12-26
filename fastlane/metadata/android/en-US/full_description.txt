@@ -1,0 +1,21 @@
+Some text only matters for a few minutes. A door code, a reply you want to get right, the four things to buy on the way home. Foglietto gives it a page, then clears the page for you.
+
+Foglietto is a temporary notepad. Open it and write a quick note. When you leave and come back, you find a blank page, with nothing to file, name or delete.
+
+What you can do:
+
+• Start on an empty page every time you come back
+• Get back any of your last ten saved notes from the menu
+• Send text in from another app, then copy it or share it when it's ready
+• Write quick lists in plain text: press enter and the next item is ready
+• Feel at home right away, with an app made for Android that follows your phone's light or dark theme
+
+The page only clears when you leave the app and return. And if you needed that text after all, look in Recent notes. Foglietto saves your page when you leave, without asking you anything, and keeps the last ten. Older ones make way for new ones, so it never turns into another pile to sort.
+
+It is for anyone whose notes app has filled up with one-off scraps. Keep that app for the things you want to find again. Use this scratchpad for everything else.
+
+Your notes are saved and handled only on your phone. There is no account, no sync, no analytics and no ads, and the app works offline. You decide when to copy or share your text.
+
+Foglietto is free software under the GPLv3 license, for Android phones.
+
+Write it, use it, let it go.
